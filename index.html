@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buqueo — Demo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    @import url('https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Satoshi', sans-serif;
+      background: #F4F5F7;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── NAV ── */
+    nav {
+      background: #fff;
+      border-bottom: 1px solid #E5E7EB;
+      padding: 0 32px;
+      height: 60px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .nav-logo { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+    .nav-logo svg { width: 32px; height: 32px; }
+    .nav-logo span {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 800;
+      font-size: 20px;
+      background: linear-gradient(135deg, #11B8B0, #3158F5);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .nav-badge {
+      font-size: 11px;
+      font-weight: 600;
+      color: #9CA3AF;
+      background: #F4F5F7;
+      padding: 3px 10px;
+      border-radius: 20px;
+      border: 1px solid #E5E7EB;
+    }
+
+    /* ── HERO ── */
+    .hero {
+      padding: 64px 32px 48px;
+      text-align: center;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    .hero-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #EEF2FF;
+      color: #3158F5;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 14px;
+      border-radius: 20px;
+      margin-bottom: 20px;
+    }
+    .hero-pill span { width: 6px; height: 6px; border-radius: 50%; background: #11B8B0; display: inline-block; }
+    .hero h1 {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: clamp(32px, 5vw, 48px);
+      font-weight: 800;
+      color: #111827;
+      line-height: 1.15;
+      margin-bottom: 16px;
+    }
+    .hero h1 em {
+      font-style: normal;
+      background: linear-gradient(135deg, #11B8B0, #3158F5);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      font-size: 16px;
+      color: #6B7280;
+      line-height: 1.6;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+
+    /* ── GRID ── */
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 20px;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 0 24px 64px;
+    }
+
+    /* ── CARDS ── */
+    .card {
+      background: #fff;
+      border: 1px solid #E5E7EB;
+      border-radius: 16px;
+      overflow: hidden;
+      text-decoration: none;
+      display: flex;
+      flex-direction: column;
+      transition: box-shadow .2s, transform .2s;
+      box-shadow: 0 1px 4px rgba(0,0,0,.05);
+    }
+    .card:hover {
+      box-shadow: 0 8px 28px rgba(49,88,245,.12);
+      transform: translateY(-2px);
+    }
+    .card-top {
+      height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 40px;
+      position: relative;
+      overflow: hidden;
+    }
+    .card-top.panel  { background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%); }
+    .card-top.booking { background: linear-gradient(135deg, #11B8B0 0%, #3158F5 100%); }
+    .card-top.onboarding { background: linear-gradient(135deg, #059669 0%, #11B8B0 100%); }
+    .card-top.reschedule { background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); }
+    .card-top .card-emoji {
+      font-size: 44px;
+      filter: drop-shadow(0 2px 8px rgba(0,0,0,.3));
+    }
+    .card-body { padding: 20px; flex: 1; display: flex; flex-direction: column; }
+    .card-tag {
+      font-size: 10px;
+      font-weight: 700;
+      color: #9CA3AF;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      margin-bottom: 6px;
+    }
+    .card-title {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+      color: #111827;
+      margin-bottom: 8px;
+    }
+    .card-desc {
+      font-size: 13px;
+      color: #6B7280;
+      line-height: 1.55;
+      flex: 1;
+      margin-bottom: 16px;
+    }
+    .card-features {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 18px;
+    }
+    .card-feat {
+      font-size: 11px;
+      font-weight: 500;
+      color: #374151;
+      background: #F4F5F7;
+      padding: 3px 9px;
+      border-radius: 99px;
+    }
+    .card-cta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #3158F5;
+      background: #EEF2FF;
+      transition: background .15s;
+    }
+    .card:hover .card-cta { background: #E0E7FF; }
+    .card-cta.gradient {
+      background: linear-gradient(135deg, #11B8B0, #3158F5);
+      color: #fff;
+    }
+    .card:hover .card-cta.gradient { opacity: .92; }
+
+    /* ── FOOTER ── */
+    footer {
+      margin-top: auto;
+      text-align: center;
+      padding: 24px;
+      font-size: 12px;
+      color: #9CA3AF;
+      border-top: 1px solid #E5E7EB;
+      background: #fff;
+    }
+    footer strong { color: #374151; }
+
+    @media (max-width: 600px) {
+      nav { padding: 0 16px; }
+      .hero { padding: 40px 20px 32px; }
+      .grid { padding: 0 16px 48px; gap: 14px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav>
+    <a class="nav-logo" href="#">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 158 170" fill="none">
+        <defs>
+          <linearGradient id="g1" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#11B8B0"/>
+            <stop offset="100%" stop-color="#3158F5"/>
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="150" height="162" rx="30" fill="url(#g1)"/>
+        <rect x="26" y="28" width="16" height="114" rx="5" fill="white"/>
+        <path d="M42 28 H72 Q100 28 100 56 Q100 82 72 82 H42 Z" fill="white"/>
+        <path d="M46 37 H68 Q86 37 86 56 Q86 74 68 74 H46 Z" fill="url(#g1)"/>
+        <path d="M42 82 H78 Q108 82 108 110 Q108 140 78 140 H42 Z" fill="white"/>
+        <path d="M46 91 H74 Q94 91 94 110 Q94 130 74 130 H46 Z" fill="url(#g1)"/>
+        <polygon points="82,30 62,82 74,82 54,134 90,76 76,76" fill="white"/>
+      </svg>
+      <span>Buqueo</span>
+    </a>
+    <span class="nav-badge">✦ Demo interactivo</span>
+  </nav>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-pill"><span></span> Versión demo — todas las funciones activas</div>
+    <h1>Tu agenda, en <em>piloto automático</em></h1>
+    <p>Explora cada módulo de Buqueo. Navega el panel de control, haz una reserva de prueba o revisa el flujo de alta de negocio.</p>
+  </section>
+
+  <!-- CARDS GRID -->
+  <div class="grid">
+
+    <!-- Panel de control -->
+    <a href="panel_control.html" class="card">
+      <div class="card-top panel">
+        <span class="card-emoji">🖥️</span>
+      </div>
+      <div class="card-body">
+        <p class="card-tag">Para el negocio</p>
+        <p class="card-title">Panel de Control</p>
+        <p class="card-desc">El corazón de Buqueo. Gestiona citas, clientes, pagos, equipo y toda la configuración de tu negocio desde un solo lugar.</p>
+        <div class="card-features">
+          <span class="card-feat">Dashboard</span>
+          <span class="card-feat">Citas</span>
+          <span class="card-feat">Clientes 360°</span>
+          <span class="card-feat">Pagos</span>
+          <span class="card-feat">Equipo</span>
+        </div>
+        <div class="card-cta">
+          Abrir panel de control <span>→</span>
+        </div>
+      </div>
+    </a>
+
+    <!-- Página de reservas -->
+    <a href="booking_demo.html" class="card">
+      <div class="card-top booking">
+        <span class="card-emoji">📅</span>
+      </div>
+      <div class="card-body">
+        <p class="card-tag">Para el cliente final</p>
+        <p class="card-title">Página de Reservas</p>
+        <p class="card-desc">Lo que ve tu cliente al agendar. Elige servicio, profesional, fecha y hora en segundos. Sin crear cuenta, sin fricciones.</p>
+        <div class="card-features">
+          <span class="card-feat">Selección de servicio</span>
+          <span class="card-feat">Calendario</span>
+          <span class="card-feat">Adjuntar archivos</span>
+        </div>
+        <div class="card-cta gradient">
+          Hacer una reserva de prueba <span>→</span>
+        </div>
+      </div>
+    </a>
+
+    <!-- Onboarding -->
+    <a href="onboarding.html" class="card">
+      <div class="card-top onboarding">
+        <span class="card-emoji">🚀</span>
+      </div>
+      <div class="card-body">
+        <p class="card-tag">Alta de negocio</p>
+        <p class="card-title">Onboarding</p>
+        <p class="card-desc">El flujo que vive un negocio nuevo al registrarse en Buqueo. En 5 minutos tienen su agenda configurada y lista para recibir citas.</p>
+        <div class="card-features">
+          <span class="card-feat">Datos del negocio</span>
+          <span class="card-feat">Servicios</span>
+          <span class="card-feat">Equipo</span>
+          <span class="card-feat">Horarios</span>
+        </div>
+        <div class="card-cta">
+          Ver flujo de alta <span>→</span>
+        </div>
+      </div>
+    </a>
+
+    <!-- Reagendamiento -->
+    <a href="reschedule.html" class="card">
+      <div class="card-top reschedule">
+        <span class="card-emoji">🔄</span>
+      </div>
+      <div class="card-body">
+        <p class="card-tag">Autoservicio del cliente</p>
+        <p class="card-title">Reagendamiento</p>
+        <p class="card-desc">El cliente puede mover su cita sin llamar al negocio. Llega por el link del recordatorio y elige una nueva fecha disponible.</p>
+        <div class="card-features">
+          <span class="card-feat">Sin fricción</span>
+          <span class="card-feat">Automático</span>
+          <span class="card-feat">Sin llamadas</span>
+        </div>
+        <div class="card-cta">
+          Ver flujo de reagendamiento <span>→</span>
+        </div>
+      </div>
+    </a>
+
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    <strong>Buqueo</strong> — Demo interactivo · Todos los datos son ficticios ·
+    <span>¿Interesado? Escríbenos a <strong>hola@buqueo.mx</strong></span>
+  </footer>
+
+</body>
+</html>

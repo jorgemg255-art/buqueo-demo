@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Crear cuenta — Reserva Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+    *, *::before, *::after { font-family: 'Inter', sans-serif; box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; background: #f8fafc; }
+
+    /* ── Progress segments ── */
+    .prog-seg { height: 3px; border-radius: 99px; background: #e5e7eb; flex: 1; transition: background .4s ease; }
+    .prog-seg.done { background: #111827; }
+    .prog-seg.active { background: #111827; }
+
+    /* ── Selection cards ── */
+    .sel-card {
+      display: flex; align-items: center; gap: 14px;
+      padding: 15px 18px; border-radius: 14px;
+      border: 2px solid #e5e7eb; background: #fff;
+      cursor: pointer; transition: all .15s; width: 100%;
+      text-align: left;
+    }
+    .sel-card:hover { border-color: #9ca3af; }
+    .sel-card.selected { border-color: #111827; background: #f9fafb; }
+    .sel-card .radio-dot {
+      width: 20px; height: 20px; border-radius: 50%;
+      border: 2px solid #d1d5db; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .15s;
+    }
+    .sel-card.selected .radio-dot { border-color: #111827; background: #111827; }
+    .sel-card.selected .radio-dot::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+
+    /* ── Category grid cards ── */
+    .cat-card {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 8px; padding: 16px 8px; border-radius: 14px;
+      border: 2px solid #e5e7eb; background: #fff;
+      cursor: pointer; transition: all .15s; text-align: center;
+      aspect-ratio: 1/1; min-height: 100px;
+    }
+    .cat-card:hover { border-color: #9ca3af; }
+    .cat-card.selected { border-color: #111827; background: #f9fafb; }
+    .cat-card .cat-icon { font-size: 28px; line-height: 1; }
+    .cat-card .cat-label { font-size: 11px; font-weight: 600; color: #374151; line-height: 1.3; }
+
+    /* ── Inputs ── */
+    .ob-input {
+      width: 100%; border: 2px solid #e5e7eb; border-radius: 12px;
+      padding: 13px 16px; font-size: 15px; outline: none;
+      transition: border-color .15s; background: #fff; color: #111827;
+    }
+    .ob-input:focus { border-color: #111827; }
+    .ob-input::placeholder { color: #9ca3af; }
+    .ob-label { font-size: 13px; font-weight: 600; color: #374151; margin-bottom: 6px; display: block; }
+
+    /* ── Primary button ── */
+    .ob-btn {
+      width: 100%; padding: 15px 24px; border-radius: 99px;
+      font-size: 15px; font-weight: 700; color: #fff;
+      background: #111827; border: none; cursor: pointer;
+      transition: all .15s; letter-spacing: .01em;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .ob-btn:hover { background: #1f2937; }
+    .ob-btn:active { transform: scale(.98); }
+    .ob-btn:disabled { background: #e5e7eb; color: #9ca3af; cursor: not-allowed; }
+
+    /* ── Secondary button ── */
+    .ob-btn-secondary {
+      width: 100%; padding: 14px 24px; border-radius: 99px;
+      font-size: 14px; font-weight: 600; color: #374151;
+      background: #fff; border: 2px solid #e5e7eb; cursor: pointer;
+      transition: all .15s; display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .ob-btn-secondary:hover { border-color: #9ca3af; }
+
+    /* ── Hours table ── */
+    .hours-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #f3f4f6; }
+    .hours-row:last-child { border-bottom: none; }
+    .hours-toggle { width: 40px; height: 22px; border-radius: 99px; background: #e5e7eb; cursor: pointer; position: relative; transition: background .2s; flex-shrink: 0; border: none; }
+    .hours-toggle.on { background: #111827; }
+    .hours-toggle::after { content: ''; position: absolute; width: 16px; height: 16px; border-radius: 50%; background: #fff; top: 3px; left: 3px; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+    .hours-toggle.on::after { left: 21px; }
+    .hours-time { border: 1.5px solid #e5e7eb; border-radius: 8px; padding: 5px 8px; font-size: 12px; font-weight: 500; color: #374151; background: #fff; cursor: pointer; min-width: 70px; text-align: center; }
+
+    /* ── Password strength ── */
+    .pwd-bar { height: 3px; border-radius: 99px; flex: 1; background: #e5e7eb; transition: background .3s; }
+
+    /* ── Animations ── */
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes bounceIn { 0%{transform:scale(.4);opacity:0} 60%{transform:scale(1.1)} 80%{transform:scale(.94)} 100%{transform:scale(1);opacity:1} }
+    .fade-up { animation: fadeUp .28s ease; }
+    .bounce-in { animation: bounceIn .6s ease forwards; }
+
+    /* ── Step label ── */
+    .step-pill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 99px; background: #f3f4f6; font-size: 11px; font-weight: 600; color: #6b7280; }
+
+    /* ── Google button ── */
+    .google-btn {
+      width: 100%; padding: 13px 20px; border-radius: 12px;
+      border: 2px solid #e5e7eb; background: #fff; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      font-size: 14px; font-weight: 600; color: #374151; transition: border-color .15s;
+    }
+    .google-btn:hover { border-color: #9ca3af; }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      .ob-inner { padding: 0 16px 100px; }
+      .cat-grid { grid-template-columns: repeat(2, 1fr) !important; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════
+     WRAPPER
+════════════════════════════════════════════ -->
+<div id="ob-app" class="min-h-screen flex flex-col">
+
+  <!-- Top bar -->
+  <div class="sticky top-0 z-20 bg-white border-b border-gray-100">
+    <div class="max-w-lg mx-auto px-5 py-3 flex items-center gap-3">
+      <!-- Logo -->
+      <div class="flex items-center gap-2 mr-auto">
+        <div class="w-7 h-7 rounded-lg bg-gray-900 flex items-center justify-center">
+          <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><rect x="2" y="3" width="12" height="10" rx="2" stroke="white" stroke-width="1.5"/><path d="M5 1v4M11 1v4M2 7h12" stroke="white" stroke-width="1.5" stroke-linecap="round"/></svg>
+        </div>
+        <span class="font-bold text-sm text-gray-900">Reserva Pro</span>
+      </div>
+      <!-- Back button (hidden on step 1) -->
+      <button id="btn-back" onclick="goBack()" class="hidden w-8 h-8 rounded-full border border-gray-200 flex items-center justify-center text-gray-500 hover:border-gray-400 transition-colors">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8l4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <!-- Step counter -->
+      <span id="step-label" class="step-pill">Paso 1 de 9</span>
+    </div>
+    <!-- Progress bar -->
+    <div id="progress-bar" class="flex gap-1 px-5 pb-3 max-w-lg mx-auto">
+      <!-- Generated by JS -->
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="flex-1 max-w-lg mx-auto w-full">
+    <div id="ob-content" class="ob-inner px-5 py-7 pb-32"></div>
+  </div>
+
+  <!-- Footer CTA -->
+  <div class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-100 z-20">
+    <div class="max-w-lg mx-auto px-5 py-4 flex flex-col gap-2">
+      <button id="btn-next" onclick="goNext()" class="ob-btn">
+        Continuar <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 4l4 4-4 4" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <p id="footer-note" class="text-center text-xs text-gray-400 hidden"></p>
+    </div>
+  </div>
+
+</div>
+
+<!-- ════════════════════════════════════════════
+     SCRIPT
+════════════════════════════════════════════ -->
+<script>
+/* ── State ── */
+const OB = {
+  step: 1,
+  totalSteps: 9,
+  data: {
+    email: '',
+    password: '',
+    negocio: '',
+    website: '',
+    categoria: '',
+    tipo_cuenta: '',   // 'solo' | 'equipo'
+    team_size: '',     // '2-5' | '6-10' | '11+'
+    donde: [],         // 'fisico' | 'domicilio' | 'online'
+    svc_nombre: '',
+    svc_duracion: '60',
+    svc_precio: '',
+    horarios: {
+      lun: { on: true,  open: '09:00', close: '18:00' },
+      mar: { on: true,  open: '09:00', close: '18:00' },
+      mie: { on: true,  open: '09:00', close: '18:00' },
+      jue: { on: true,  open: '09:00', close: '18:00' },
+      vie: { on: true,  open: '09:00', close: '18:00' },
+      sab: { on: false, open: '10:00', close: '15:00' },
+      dom: { on: false, open: '10:00', close: '15:00' },
+    }
+  }
+};
+
+const DAYS = [
+  { key: 'lun', label: 'Lunes' },
+  { key: 'mar', label: 'Martes' },
+  { key: 'mie', label: 'Miércoles' },
+  { key: 'jue', label: 'Jueves' },
+  { key: 'vie', label: 'Viernes' },
+  { key: 'sab', label: 'Sábado' },
+  { key: 'dom', label: 'Domingo' },
+];
+
+const CATS = [
+  { id: 'peluqueria',   icon: '✂️',  label: 'Peluquería' },
+  { id: 'unas',         icon: '💅',  label: 'Salón de uñas' },
+  { id: 'cejas',        icon: '👁️',  label: 'Cejas y pestañas' },
+  { id: 'belleza',      icon: '💄',  label: 'Salón de belleza' },
+  { id: 'estetica',     icon: '💉',  label: 'Med. estética' },
+  { id: 'barberia',     icon: '🪒',  label: 'Barbería' },
+  { id: 'masajes',      icon: '🤲',  label: 'Masajes' },
+  { id: 'spa',          icon: '🧖',  label: 'Spa & sauna' },
+  { id: 'fitness',      icon: '🏋️',  label: 'Fitness' },
+  { id: 'yoga',         icon: '🧘',  label: 'Yoga & pilates' },
+  { id: 'dentista',     icon: '🦷',  label: 'Dentista' },
+  { id: 'otro',         icon: '🏢',  label: 'Otro' },
+];
+
+/* ── Render ── */
+function render() {
+  updateProgress();
+  renderStep(OB.step);
+  document.getElementById('btn-back').classList.toggle('hidden', OB.step === 1);
+  document.getElementById('step-label').textContent = OB.step < OB.totalSteps
+    ? `Paso ${OB.step} de ${OB.totalSteps - 1}`
+    : '';
+}
+
+function updateProgress() {
+  const bar = document.getElementById('progress-bar');
+  const segs = OB.totalSteps - 1;
+  bar.innerHTML = Array.from({ length: segs }, (_, i) => {
+    const cls = i < OB.step - 1 ? 'done' : (i === OB.step - 1 ? 'active' : '');
+    return `<div class="prog-seg ${cls}"></div>`;
+  }).join('');
+}
+
+function renderStep(s) {
+  const el = document.getElementById('ob-content');
+  el.innerHTML = '';
+  const fns = [null, s1, s2, s3, s4, s5, s6, s7, s8, s9];
+  el.innerHTML = fns[s]?.() || '';
+  el.classList.remove('fade-up');
+  void el.offsetWidth;
+  el.classList.add('fade-up');
+
+  // Step-specific setup
+  if (s === 1) setupPasswordStrength();
+  if (s === 8) setupHoursToggle();
+  updateNextBtn();
+}
+
+/* ── Navigation ── */
+function goNext() {
+  if (!validateStep(OB.step)) return;
+  captureStep(OB.step);
+  if (OB.step === 4 && OB.data.tipo_cuenta === 'solo') {
+    OB.step = 6; // skip team size
+  } else {
+    OB.step++;
+  }
+  if (OB.step > OB.totalSteps) OB.step = OB.totalSteps;
+  render();
+}
+
+function goBack() {
+  if (OB.step === 6 && OB.data.tipo_cuenta === 'solo') {
+    OB.step = 4; // skip back over step 5
+  } else {
+    OB.step--;
+  }
+  if (OB.step < 1) OB.step = 1;
+  render();
+}
+
+/* ── Validation ── */
+function validateStep(s) {
+  if (s === 1) {
+    const email = document.getElementById('ob-email')?.value.trim();
+    const pwd = document.getElementById('ob-pwd')?.value;
+    if (!email || !email.includes('@')) { flash('ob-email', 'Ingresa un email válido'); return false; }
+    if (!pwd || pwd.length < 6) { flash('ob-pwd', 'Mínimo 6 caracteres'); return false; }
+    return true;
+  }
+  if (s === 2) {
+    const neg = document.getElementById('ob-negocio')?.value.trim();
+    if (!neg) { flash('ob-negocio', 'Ingresa el nombre de tu negocio'); return false; }
+    return true;
+  }
+  if (s === 3) return OB.data.categoria !== '';
+  if (s === 4) return OB.data.tipo_cuenta !== '';
+  if (s === 5) return OB.data.team_size !== '';
+  if (s === 6) return OB.data.donde.length > 0;
+  if (s === 7) {
+    const nom = document.getElementById('ob-svc-nombre')?.value.trim();
+    const pre = document.getElementById('ob-svc-precio')?.value.trim();
+    if (!nom) { flash('ob-svc-nombre', 'Ingresa el nombre del servicio'); return false; }
+    if (!pre || isNaN(Number(pre))) { flash('ob-svc-precio', 'Ingresa un precio válido'); return false; }
+    return true;
+  }
+  if (s === 8) return true;
+  return true;
+}
+
+function flash(id, msg) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.style.borderColor = '#ef4444';
+  el.focus();
+  setTimeout(() => el.style.borderColor = '', 2000);
+  showToast('⚠️ ' + msg);
+}
+
+function captureStep(s) {
+  if (s === 1) {
+    OB.data.email = document.getElementById('ob-email').value.trim();
+    OB.data.password = document.getElementById('ob-pwd').value;
+  }
+  if (s === 2) {
+    OB.data.negocio = document.getElementById('ob-negocio').value.trim();
+    OB.data.website = document.getElementById('ob-website')?.value.trim() || '';
+  }
+  if (s === 7) {
+    OB.data.svc_nombre = document.getElementById('ob-svc-nombre').value.trim();
+    OB.data.svc_duracion = document.getElementById('ob-svc-dur').value;
+    OB.data.svc_precio = document.getElementById('ob-svc-precio').value.trim();
+  }
+}
+
+function updateNextBtn() {
+  const btn = document.getElementById('btn-next');
+  const note = document.getElementById('footer-note');
+  if (OB.step === OB.totalSteps) {
+    btn.classList.add('hidden');
+    note.classList.add('hidden');
+    return;
+  }
+  btn.classList.remove('hidden');
+  if (OB.step === 1) {
+    note.textContent = 'Al continuar aceptas los Términos de servicio y la Política de privacidad';
+    note.classList.remove('hidden');
+  } else {
+    note.classList.add('hidden');
+  }
+  const required3 = [3, 4, 5, 6];
+  btn.disabled = required3.includes(OB.step) && !canAdvance(OB.step);
+}
+
+function canAdvance(s) {
+  if (s === 3) return OB.data.categoria !== '';
+  if (s === 4) return OB.data.tipo_cuenta !== '';
+  if (s === 5) return OB.data.team_size !== '';
+  if (s === 6) return OB.data.donde.length > 0;
+  return true;
+}
+
+/* ── Step renderers ── */
+
+// Step 1: Account
+function s1() {
+  return `
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900 mb-1">Crea tu cuenta</h1>
+      <p class="text-sm text-gray-500">Empieza gratis, sin tarjeta de crédito</p>
+    </div>
+
+    <button class="google-btn mb-4" onclick="handleGoogle()">
+      <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/><path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957C.347 6.175 0 7.548 0 9s.348 2.825.957 4.039l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0 5.482 0 2.438 2.017.957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z"/></svg>
+      Continuar con Google
+    </button>
+
+    <div class="flex items-center gap-3 mb-4">
+      <div class="flex-1 h-px bg-gray-200"></div>
+      <span class="text-xs text-gray-400 font-medium">o con email</span>
+      <div class="flex-1 h-px bg-gray-200"></div>
+    </div>
+
+    <div class="flex flex-col gap-4">
+      <div>
+        <label class="ob-label">Correo electrónico</label>
+        <input id="ob-email" type="email" class="ob-input" placeholder="tu@email.com"
+               value="${OB.data.email}" oninput="updateNextBtn()"/>
+      </div>
+      <div>
+        <label class="ob-label">Contraseña</label>
+        <div style="position:relative">
+          <input id="ob-pwd" type="password" class="ob-input" placeholder="Mínimo 6 caracteres"
+                 style="padding-right:44px" oninput="onPwdInput(this.value)"/>
+          <button type="button" onclick="togglePwd()" style="position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;cursor:pointer;color:#9ca3af">
+            <svg width="18" height="18" viewBox="0 0 20 20" fill="none"><path d="M1 10s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6z" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="2.5" stroke="currentColor" stroke-width="1.5"/></svg>
+          </button>
+        </div>
+        <div id="pwd-strength" class="flex gap-1.5 mt-2">
+          <div class="pwd-bar" id="pb1"></div>
+          <div class="pwd-bar" id="pb2"></div>
+          <div class="pwd-bar" id="pb3"></div>
+          <div class="pwd-bar" id="pb4"></div>
+        </div>
+        <p id="pwd-hint" class="text-xs text-gray-400 mt-1.5"></p>
+      </div>
+      <p class="text-xs text-gray-500">¿Ya tienes cuenta? <a href="#" class="text-gray-900 font-semibold underline">Inicia sesión</a></p>
+    </div>
+  `;
+}
+
+// Step 2: Business name
+function s2() {
+  return `
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900 mb-1">Tu negocio</h1>
+      <p class="text-sm text-gray-500">¿Cómo se llama tu negocio?</p>
+    </div>
+    <div class="flex flex-col gap-4">
+      <div>
+        <label class="ob-label">Nombre del negocio <span class="text-red-400">*</span></label>
+        <input id="ob-negocio" type="text" class="ob-input" placeholder="Ej. Estudio Glow"
+               value="${OB.data.negocio}"/>
+      </div>
+      <div>
+        <label class="ob-label">Sitio web <span class="text-gray-400 font-normal">(opcional)</span></label>
+        <input id="ob-website" type="url" class="ob-input" placeholder="www.tunegocio.com"
+               value="${OB.data.website}"/>
+      </div>
+    </div>
+    <div class="mt-6 p-4 rounded-14 bg-blue-50 border border-blue-100 flex gap-3">
+      <span class="text-lg mt-0.5">💡</span>
+      <p class="text-sm text-blue-700">Tu nombre de negocio aparecerá en tu página de reservas. Puedes cambiarlo después.</p>
+    </div>
+  `;
+}
+
+// Step 3: Category
+function s3() {
+  return `
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900 mb-1">Tipo de negocio</h1>
+      <p class="text-sm text-gray-500">Selecciona la categoría que mejor te describe</p>
+    </div>
+    <div class="cat-grid grid gap-3" style="grid-template-columns: repeat(3, 1fr)">
+      ${CATS.map(c => `
+        <button class="cat-card ${OB.data.categoria === c.id ? 'selected' : ''}"
+                onclick="selectCat('${c.id}')">
+          <span class="cat-icon">${c.icon}</span>
+          <span class="cat-label">${c.label}</span>
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
+// Step 4: Account type
+function s4() {
+  return `
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900 mb-1">¿Cómo trabajas?</h1>
+      <p class="text-sm text-gray-500">Cuéntanos sobre tu equipo</p>
+    </div>
+    <div class="flex flex-col gap-3">
+      <button class="sel-card ${OB.data.tipo_cuenta === 'solo' ? 'selected' : ''}"
+              onclick="selectTipo('solo')">
+        <span class="text-2xl">🧑‍💼</span>
+        <div class="flex-1">
+          <div class="font-semibold text-sm text-gray-900">Trabajo solo</div>
+          <div class="text-xs text-gray-500 mt-0.5">Soy el único proveedor de servicios</div>
+        </div>
+        <div class="radio-dot"></div>
+      </button>
+      <button class="sel-card ${OB.data.tipo_cuenta === 'equipo' ? 'selected' : ''}"
+              onclick="selectTipo('equipo')">
+        <span class="text-2xl">👥</span>
+        <div class="flex-1">
+          <div class="font-semibold text-sm text-gray-900">Tengo un equipo</div>
+          <div class="text-xs text-gray-500 mt-0.5">Varios profesionales en mi negocio</div>
+        </div>
+        <div class="radio-dot"></div>
+      </button>
+    </div>
+  `;
+}
+
+// Step 5: Team size (only for 'equipo')
+function s5() {
+  return `
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900 mb-1">Tamaño del equipo</h1>
+      <p class="text-sm text-gray-500">¿Cuántos profesionales trabajan contigo?</p>
+    </div>
+    <div class="flex flex-col gap-3">
+      ${[['2-5','2 a 5 personas'],['6-10','6 a 10 personas'],['11+','Más de 10 personas']].map(([val, label]) => `
+        <button class="sel-card ${OB.data.team_size === val ? 'selected' : ''}"
+                onclick="selectTeamSize('${val}')">
+          <div class="flex-1 text-left">
+            <div class="font-semibold text-sm text-gray-900">${val}</div>
+            <div class="text-xs text-gray-500">${label}</div>
+          </div>
+          <div class="radio-dot"></div>
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
+// Step 6: Where services are provided
+function s6() {
+  const opts = [
+    { id: 'fisico',    icon: '🏠', title: 'Centro físico', desc: 'Los clientes vienen a tu local' },
+    { id: 'domicilio', icon: '🚗', title: 'A domicilio',   desc: 'Tú vas donde el cliente' },
+    { id: 'online',    icon: '💻', title: 'Online',        desc: 'Por videollamada o virtual' },
+  ];
+  return `
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900 mb-1">¿Dónde ofreces servicios?</h1>
+      <p class="text-sm text-gray-500">Puedes seleccionar más de una opción</p>
+    </div>
+    <div class="flex flex-col gap-3">
+      ${opts.map(o => `
+        <button class="sel-card ${OB.data.donde.includes(o.id) ? 'selected' : ''}"
+                onclick="toggleDonde('${o.id}')">
+          <span class="text-2xl">${o.icon}</span>
+          <div class="flex-1">
+            <div class="font-semibold text-sm text-gray-900">${o.title}</div>
+            <div class="text-xs text-gray-500 mt-0.5">${o.desc}</div>
+          </div>
+          <div class="w-5 h-5 rounded border-2 flex items-center justify-center transition-all
+               ${OB.data.donde.includes(o.id) ? 'bg-gray-900 border-gray-900' : 'border-gray-300'}">
+            ${OB.data.donde.includes(o.id) ? '<svg width="10" height="10" viewBox="0 0 10 10" fill="none"><path d="M1.5 5l2.5 2.5 4.5-4.5" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
+          </div>
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
+// Step 7: First service
+function s7() {
+  return `
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900 mb-1">Tu primer servicio</h1>
+      <p class="text-sm text-gray-500">Agrega el servicio que más ofreces. Podrás añadir más después.</p>
+    </div>
+    <div class="flex flex-col gap-4">
+      <div>
+        <label class="ob-label">Nombre del servicio <span class="text-red-400">*</span></label>
+        <input id="ob-svc-nombre" type="text" class="ob-input" placeholder="Ej. Corte de cabello"
+               value="${OB.data.svc_nombre}"/>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="ob-label">Duración</label>
+          <select id="ob-svc-dur" class="ob-input" style="appearance:none;background-image:url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22><path d=%22M4 6l4 4 4-4%22 stroke=%22%236b7280%22 stroke-width=%221.5%22 fill=%22none%22/></svg>');background-repeat:no-repeat;background-position:right 12px center;padding-right:36px">
+            <option value="30" ${OB.data.svc_duracion==='30'?'selected':''}>30 min</option>
+            <option value="45" ${OB.data.svc_duracion==='45'?'selected':''}>45 min</option>
+            <option value="60" ${OB.data.svc_duracion==='60'?'selected':''}>1 hora</option>
+            <option value="90" ${OB.data.svc_duracion==='90'?'selected':''}>1:30 h</option>
+            <option value="120" ${OB.data.svc_duracion==='120'?'selected':''}>2 horas</option>
+          </select>
+        </div>
+        <div>
+          <label class="ob-label">Precio (MXN) <span class="text-red-400">*</span></label>
+          <input id="ob-svc-precio" type="number" min="0" class="ob-input" placeholder="350"
+                 value="${OB.data.svc_precio}"/>
+        </div>
+      </div>
+    </div>
+    <div class="mt-5 p-4 rounded-xl bg-gray-50 border border-gray-200">
+      <p class="text-xs text-gray-500 font-medium">💡 Puedes agregar más servicios, fotos y descripciones detalladas desde el panel de administración.</p>
+    </div>
+  `;
+}
+
+// Step 8: Business hours
+function s8() {
+  return `
+    <div class="mb-6">
+      <h1 class="text-2xl font-bold text-gray-900 mb-1">Horario de atención</h1>
+      <p class="text-sm text-gray-500">Define cuándo están disponibles tus citas</p>
+    </div>
+    <div class="bg-white border border-gray-200 rounded-2xl px-4 py-2">
+      ${DAYS.map(d => {
+        const h = OB.data.horarios[d.key];
+        return `
+          <div class="hours-row" id="row-${d.key}">
+            <button class="hours-toggle ${h.on ? 'on' : ''}" id="tog-${d.key}"
+                    onclick="toggleDay('${d.key}')"></button>
+            <span class="text-sm font-medium text-gray-700 w-24 flex-shrink-0">${d.label}</span>
+            <div id="times-${d.key}" class="${h.on ? 'flex' : 'hidden'} items-center gap-2 ml-auto">
+              <select class="hours-time" id="open-${d.key}" onchange="updateHour('${d.key}','open',this.value)">
+                ${timeOptions(h.open)}
+              </select>
+              <span class="text-xs text-gray-400">a</span>
+              <select class="hours-time" id="close-${d.key}" onchange="updateHour('${d.key}','close',this.value)">
+                ${timeOptions(h.close)}
+              </select>
+            </div>
+            <span id="closed-${d.key}" class="${h.on ? 'hidden' : 'block'} ml-auto text-xs text-gray-400">Cerrado</span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
+// Step 9: Done! 🎉
+function s9() {
+  const slug = OB.data.negocio.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+  const bookingUrl = `booking_demo.html?slug=${slug}`;
+  return `
+    <div class="flex flex-col items-center text-center pt-4 pb-8">
+      <div class="bounce-in text-7xl mb-4">🎉</div>
+      <h1 class="text-2xl font-bold text-gray-900 mb-2">¡Todo listo, ${OB.data.negocio || 'tu negocio'}!</h1>
+      <p class="text-sm text-gray-500 mb-8 max-w-xs">Tu cuenta está configurada. Comparte tu link de reservas y empieza a recibir citas hoy mismo.</p>
+
+      <!-- Booking link -->
+      <div class="w-full bg-white border-2 border-gray-100 rounded-2xl p-4 mb-4 text-left">
+        <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Tu link de reservas</p>
+        <div class="flex items-center gap-2 bg-gray-50 rounded-xl px-3 py-2.5">
+          <span class="text-sm font-mono text-gray-600 flex-1 truncate">${bookingUrl}</span>
+          <button onclick="copyLink('${bookingUrl}')" class="text-xs font-semibold text-gray-700 border border-gray-300 rounded-lg px-2.5 py-1 bg-white hover:border-gray-500 transition-colors">
+            Copiar
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary -->
+      <div class="w-full bg-white border border-gray-100 rounded-2xl p-4 mb-6 text-left">
+        <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">Resumen de tu cuenta</p>
+        <div class="flex flex-col gap-2.5">
+          ${summaryRow('🏷️', 'Negocio', OB.data.negocio)}
+          ${summaryRow('📁', 'Categoría', CATS.find(c=>c.id===OB.data.categoria)?.label || '')}
+          ${summaryRow('📋', 'Tipo', OB.data.tipo_cuenta === 'solo' ? 'Profesional independiente' : `Equipo (${OB.data.team_size})`)}
+          ${summaryRow('✂️', 'Primer servicio', `${OB.data.svc_nombre} — $${OB.data.svc_precio} MXN`)}
+        </div>
+      </div>
+
+      <!-- CTA -->
+      <button onclick="goToDashboard()" class="ob-btn mb-3">
+        Ir a mi panel de control
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M6 4l4 4-4 4" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button onclick="copyLink('${bookingUrl}')" class="ob-btn-secondary">
+        📤 Compartir mi link de reservas
+      </button>
+    </div>
+  `;
+}
+
+function summaryRow(icon, label, value) {
+  if (!value) return '';
+  return `
+    <div class="flex items-center gap-3">
+      <span class="text-base w-6 text-center">${icon}</span>
+      <div>
+        <div class="text-xs text-gray-400">${label}</div>
+        <div class="text-sm font-semibold text-gray-800">${value}</div>
+      </div>
+    </div>
+  `;
+}
+
+/* ── Selection helpers ── */
+function selectCat(id) {
+  OB.data.categoria = id;
+  renderStep(OB.step);
+}
+
+function selectTipo(tipo) {
+  OB.data.tipo_cuenta = tipo;
+  renderStep(OB.step);
+}
+
+function selectTeamSize(val) {
+  OB.data.team_size = val;
+  renderStep(OB.step);
+}
+
+function toggleDonde(id) {
+  const idx = OB.data.donde.indexOf(id);
+  if (idx === -1) OB.data.donde.push(id);
+  else OB.data.donde.splice(idx, 1);
+  renderStep(OB.step);
+}
+
+/* ── Hours helpers ── */
+function toggleDay(key) {
+  OB.data.horarios[key].on = !OB.data.horarios[key].on;
+  const tog = document.getElementById(`tog-${key}`);
+  const times = document.getElementById(`times-${key}`);
+  const closed = document.getElementById(`closed-${key}`);
+  if (tog) tog.classList.toggle('on', OB.data.horarios[key].on);
+  if (times) times.classList.toggle('hidden', !OB.data.horarios[key].on);
+  if (closed) closed.classList.toggle('hidden', OB.data.horarios[key].on);
+}
+
+function updateHour(key, field, val) {
+  OB.data.horarios[key][field] = val;
+}
+
+function timeOptions(selected) {
+  const times = [];
+  for (let h = 6; h <= 23; h++) {
+    for (let m of ['00', '30']) {
+      times.push(`${String(h).padStart(2,'0')}:${m}`);
+    }
+  }
+  return times.map(t => `<option value="${t}" ${t===selected?'selected':''}>${t}</option>`).join('');
+}
+
+function setupHoursToggle() { /* toggles set inline in s8() */ }
+
+/* ── Password ── */
+function setupPasswordStrength() { /* initialized via oninput */ }
+
+function onPwdInput(val) {
+  let strength = 0;
+  if (val.length >= 6) strength++;
+  if (val.length >= 10) strength++;
+  if (/[A-Z]/.test(val) || /\d/.test(val)) strength++;
+  if (/[^A-Za-z0-9]/.test(val)) strength++;
+  const colors = ['', '#ef4444', '#f59e0b', '#3b82f6', '#22c55e'];
+  const labels = ['', 'Muy débil', 'Débil', 'Buena', 'Excelente'];
+  for (let i = 1; i <= 4; i++) {
+    const bar = document.getElementById(`pb${i}`);
+    if (bar) bar.style.background = i <= strength ? colors[strength] : '#e5e7eb';
+  }
+  const hint = document.getElementById('pwd-hint');
+  if (hint) { hint.textContent = val ? labels[strength] : ''; hint.style.color = colors[strength]; }
+}
+
+function togglePwd() {
+  const inp = document.getElementById('ob-pwd');
+  if (inp) inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+
+/* ── Actions ── */
+function handleGoogle() { showToast('🚧 Google OAuth se conectará en producción'); }
+
+function copyLink(url) {
+  navigator.clipboard?.writeText(url).then(() => showToast('✓ Link copiado al portapapeles')).catch(() => {
+    showToast('Link: ' + url);
+  });
+}
+
+function goToDashboard() {
+  showToast('🚀 Redirigiendo al panel de control...');
+  setTimeout(() => { window.location.href = 'panel_control.html'; }, 1200);
+}
+
+/* ── Toast ── */
+let _toastTimer;
+function showToast(msg) {
+  let t = document.getElementById('ob-toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'ob-toast';
+    t.style.cssText = 'position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 18px;border-radius:99px;font-size:13px;font-weight:500;z-index:9999;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.25);transition:opacity .3s';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(() => { t.style.opacity = '0'; }, 2800);
+}
+
+/* ── Init ── */
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Agenda tu cita — Demo</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://api.fontshare.com/v2/css?f[]=satoshi@400,500,600,700&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@700;800&display=swap');
+    * { font-family:'Satoshi',sans-serif; box-sizing:border-box; margin:0; padding:0; }
+    html, body { height:100%; }
+
+    :root {
+      --bk-from: #11B8B0;
+      --bk-to:   #3158F5;
+      --bk-grad: linear-gradient(135deg, #11B8B0 0%, #3158F5 100%);
+      --bk-grad-h: linear-gradient(90deg, #11B8B0 0%, #3158F5 100%);
+    }
+
+    /* ── Page ── */
+    .bk-page { min-height:100vh; background:#f4f5f7; display:flex; flex-direction:column; }
+    .bk-inner { flex:1; width:100%; max-width:480px; margin:0 auto; padding:20px 16px 120px; }
+
+    /* ── Header ── */
+    .bk-header {
+      background: linear-gradient(135deg, #11B8B0 0%, #3158F5 100%);
+      position:sticky; top:0; z-index:20;
+      box-shadow: 0 2px 20px rgba(13,148,136,.3);
+    }
+
+    /* ── Progress ── */
+    .bk-progress-track { height:4px; background:rgba(255,255,255,.25); border-radius:99px; overflow:hidden; }
+    .bk-progress-fill  { height:4px; border-radius:99px; background:#fff; transition:width .4s ease; }
+    .step-dot { width:8px; height:8px; border-radius:50%; transition:all .3s; flex-shrink:0; }
+    .step-dot.done    { background:#fff; opacity:.7; }
+    .step-dot.active  { background:#fff; transform:scale(1.5); opacity:1; }
+    .step-dot.pending { background:rgba(255,255,255,.35); }
+
+    /* ── Service cards ── */
+    .svc-card { width:100%; text-align:left; background:#fff; border:2px solid #f1f5f9; border-radius:16px; padding:14px 16px; cursor:pointer; transition:all .15s; box-shadow:0 1px 6px rgba(0,0,0,.04); }
+    .svc-card:hover { border-color:#99f6e4; background:#F0FDFB; transform:translateY(-1px); box-shadow:0 4px 14px rgba(13,148,136,.12); }
+    .svc-card.selected { border-color:#11B8B0; background:#F0FDFB; box-shadow:0 4px 18px rgba(13,148,136,.2); }
+
+    /* ── Pro cards ── */
+    .pro-card { width:100%; text-align:left; background:#fff; border:2px solid #f1f5f9; border-radius:16px; padding:14px 16px; cursor:pointer; transition:all .15s; box-shadow:0 1px 6px rgba(0,0,0,.04); display:flex; align-items:center; gap:14px; }
+    .pro-card:hover { border-color:#99f6e4; background:#F0FDFB; transform:translateY(-1px); box-shadow:0 4px 14px rgba(13,148,136,.12); }
+    .pro-card.selected { border-color:#11B8B0; background:#F0FDFB; box-shadow:0 4px 18px rgba(13,148,136,.2); }
+    .pro-avatar { width:46px; height:46px; border-radius:14px; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:800; color:#fff; flex-shrink:0; letter-spacing:.03em; }
+    .pro-radio { width:22px; height:22px; border-radius:50%; border:2px solid #e2e8f0; display:flex; align-items:center; justify-content:center; transition:all .15s; flex-shrink:0; }
+    .pro-card.selected .pro-radio { border-color:#11B8B0; background:#11B8B0; }
+
+    /* ── Calendar ── */
+    .bk-cal-wrap { background:#fff; border-radius:18px; border:1.5px solid #e5e7eb; overflow:hidden; box-shadow:0 1px 8px rgba(0,0,0,.05); }
+    .bk-day { width:36px; height:36px; border-radius:9px; border:1.5px solid transparent; font-size:13px; font-weight:500; display:flex; flex-direction:column; align-items:center; justify-content:center; cursor:pointer; transition:all .12s; color:#374151; background:transparent; gap:1px; }
+    .bk-day:hover:not(:disabled):not(.selected) { filter:brightness(.9); }
+    .bk-day:disabled { color:#d1d5db; cursor:default; pointer-events:none; background:transparent !important; }
+    .bk-day.today:not(.selected) { border-color:#11B8B0; color:#11B8B0; font-weight:700; }
+    .bk-day.selected { background:linear-gradient(135deg,#11B8B0,#3158F5); color:#fff; border-color:#11B8B0; }
+    /* Availability tints */
+    .bk-day.av-hi:not(.selected):not(:disabled) { background:rgba(34,197,94,.12); }
+    .bk-day.av-md:not(.selected):not(:disabled) { background:rgba(245,158,11,.12); }
+    .bk-day.av-lo:not(.selected):not(:disabled) { background:rgba(239,68,68,.1); }
+    .bk-avdot { width:4px; height:4px; border-radius:50%; flex-shrink:0; }
+    .av-hi .bk-avdot { background:#22c55e; }
+    .av-md .bk-avdot { background:#f59e0b; }
+    .av-lo .bk-avdot { background:#ef4444; }
+    .selected .bk-avdot { background:rgba(255,255,255,.5); }
+    .bk-cal-legend { display:flex;align-items:center;justify-content:center;gap:12px;padding:8px 16px 12px;border-top:1px solid #f8fafc; }
+    .bk-cal-leg { display:flex;align-items:center;gap:5px;font-size:10px;color:#6b7280; }
+    .bk-cal-leg span { width:7px;height:7px;border-radius:50%;flex-shrink:0; }
+
+    /* ── Time slots ── */
+    .bk-slot { padding:10px 6px; border-radius:10px; border:1.5px solid #e5e7eb; font-size:12px; font-weight:600; cursor:pointer; transition:all .12s; text-align:center; background:#fff; color:#374151; }
+    .bk-slot:hover:not(:disabled) { border-color:#11B8B0; color:#11B8B0; background:#F0FDFB; }
+    .bk-slot.taken { background:#f9fafb; color:#d1d5db; cursor:not-allowed; border-color:#f1f5f9; }
+    .bk-slot.selected { background:linear-gradient(135deg,#11B8B0,#3158F5); color:#fff; border-color:#11B8B0; }
+
+    /* ── Input ── */
+    .bk-input { width:100%; border:1.5px solid #e5e7eb; border-radius:12px; padding:12px 14px; font-size:14px; outline:none; transition:border-color .15s,box-shadow .15s; background:#fff; color:#111827; font-family:'Satoshi',sans-serif; }
+    .bk-input:focus { border-color:#3158F5; box-shadow:0 0 0 3px rgba(49,88,245,.1); }
+
+    /* ── Fixed footer ── */
+    .bk-footer { position:fixed; bottom:0; left:50%; transform:translateX(-50%); width:100%; max-width:480px; background:#fff; border-top:1px solid #e5e7eb; padding:12px 16px 28px; z-index:30; box-shadow:0 -4px 24px rgba(0,0,0,.08); }
+
+    /* ── CTA button ── */
+    .bk-cta { width:100%; padding:15px; border-radius:12px; font-size:15px; font-weight:700; color:#fff; background:linear-gradient(135deg,#11B8B0,#3158F5); border:none; cursor:pointer; transition:all .15s; box-shadow:0 4px 14px rgba(49,88,245,.3); letter-spacing:.01em; font-family:'Satoshi',sans-serif; }
+    .bk-cta:hover { filter:brightness(1.05); transform:translateY(-1px); box-shadow:0 6px 20px rgba(49,88,245,.38); }
+    .bk-cta:active { transform:scale(.98); }
+    .bk-cta:disabled { background:#e5e7eb; color:#9ca3af; cursor:not-allowed; box-shadow:none; transform:none; filter:none; }
+
+    /* ── Summary card ── */
+    .summary-card { border-radius:12px; overflow:hidden; border:1px solid #e5e7eb; box-shadow:0 1px 4px rgba(0,0,0,.06); }
+    .summary-header { background:linear-gradient(135deg,#11B8B0,#3158F5); color:#fff; padding:10px 16px; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.08em; }
+    .summary-row { display:flex; align-items:center; gap:12px; padding:12px 16px; border-bottom:1px solid #f3f4f6; background:#fff; }
+    .summary-row:last-child { border-bottom:none; }
+
+    /* ── Service pill (shown in steps 2/3/4) ── */
+    .svc-pill { display:flex; align-items:center; gap:10px; background:#f0fdf9; border:1px solid #99f6e4; border-radius:12px; padding:10px 14px; margin-bottom:20px; }
+
+    /* ── Upload area ── */
+    .bk-upload-zone { border:1.5px dashed #d1d5db; border-radius:12px; padding:16px; text-align:center; cursor:pointer; transition:all .15s; background:#fafafa; }
+    .bk-upload-zone:hover { border-color:#3158F5; background:#f0f4ff; }
+    .bk-upload-zone.has-file { border-color:#10b981; background:#f0fdf4; border-style:solid; }
+
+    /* ── Badge ── */
+    .avail-badge { display:inline-flex; align-items:center; gap:4px; background:#F0FDFB; border:1px solid #99f6e4; border-radius:6px; padding:2px 7px; font-size:10px; font-weight:700; color:#11B8B0; }
+    .neutral-badge { display:inline-flex; align-items:center; gap:4px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; padding:2px 7px; font-size:10px; font-weight:700; color:#64748b; }
+
+    /* ── Animations ── */
+    @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+    @keyframes bounceIn { 0%{transform:scale(.3);opacity:0} 55%{transform:scale(1.1)} 80%{transform:scale(.92)} 100%{transform:scale(1);opacity:1} }
+    @keyframes spin { to{transform:rotate(360deg)} }
+    .fade-up { animation:fadeUp .25s ease; }
+    .bounce-in { animation:bounceIn .65s ease forwards; }
+    .spinner { width:20px;height:20px;border:2.5px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:inline-block;vertical-align:middle; }
+
+    /* ── Section label ── */
+    .sec-lbl { font-size:11px; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:.07em; margin-bottom:10px; display:block; }
+
+    /* ── Dev badge ── */
+    .dev-badge { background:rgba(255,255,255,.18); color:#fff; border:1px solid rgba(255,255,255,.35); border-radius:99px; font-size:10px; font-weight:700; padding:2px 8px; }
+  </style>
+</head>
+
+<body>
+<div class="bk-page" id="bk-page">
+
+  <!-- ── Header ── -->
+  <div class="bk-header">
+    <div style="max-width:480px;margin:0 auto;padding:12px 16px 0;display:flex;align-items:center;gap:12px">
+      <div style="width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.3);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg width="22" height="22" fill="none" stroke="white" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+      </div>
+      <div style="flex:1;min-width:0">
+        <div id="bk-negocio" style="font-weight:800;color:#fff;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Glamour Studio</div>
+        <div style="font-size:12px;color:rgba(255,255,255,.7);margin-top:1px" id="bk-address">Belleza que transforma · CDMX</div>
+      </div>
+      <span id="bk-connection-badge" class="dev-badge">Demo</span>
+    </div>
+    <!-- Progress bar embedded in header -->
+    <div id="bk-progress" style="padding:10px 16px 14px;max-width:480px;margin:0 auto"></div>
+  </div>
+
+  <!-- ── Scrollable content ── -->
+  <div class="bk-inner">
+    <div id="bk-content" class="fade-up"></div>
+  </div>
+
+  <!-- ── Fixed footer ── -->
+  <div class="bk-footer" id="bk-footer"></div>
+
+  <!-- Powered by -->
+  <div style="text-align:center;font-size:11px;color:#9ca3af;padding:8px 0 100px;max-width:480px;margin:0 auto">
+    Motor de reservas · Powered by <span style="font-weight:700;background:linear-gradient(135deg,#11B8B0,#3158F5);-webkit-background-clip:text;-webkit-text-fill-color:transparent">Buqueo</span>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+// PANEL CONNECTION — reads buqueo_* keys written by panel_control.html
+// Falls back to demo data when panel hasn't synced yet
+// ══════════════════════════════════════════════════════════════
+let _panelConnected = false;
+let _bkSelectedFile = null; // { nombre, dataUrl, tipo } — set by FileReader on file pick
+
+function _loadPanelData() {
+  try {
+    const cfgRaw  = localStorage.getItem('buqueo_config');
+    const svcsRaw = localStorage.getItem('buqueo_services');
+    const prosRaw = localStorage.getItem('buqueo_professionals');
+    if (!cfgRaw || !svcsRaw || !prosRaw) return false;
+    const cfg  = JSON.parse(cfgRaw);
+    const svcs = JSON.parse(svcsRaw);
+    const pros = JSON.parse(prosRaw);
+    if (!svcs.length || !pros.length) return false;
+    return { cfg, svcs, pros };
+  } catch(e) { return false; }
+}
+
+// ── Demo fallback data ─────────────────────────────────────────
+const _DEMO_NEGOCIO  = 'Glamour Studio';
+const _DEMO_ADDRESS  = 'Av. Álvaro Obregón 128, Roma Norte, CDMX · 2do piso';
+const _DEMO_SERVICES = [
+  { id:'S1', nombre:'Corte + Peinado',       duracion_min:60,  precio:420,  categoria:'Cabello', icon:'✂️' },
+  { id:'S2', nombre:'Color completo',         duracion_min:150, precio:980,  categoria:'Cabello', icon:'🎨' },
+  { id:'S3', nombre:'Mechas balayage',        duracion_min:180, precio:1450, categoria:'Cabello', icon:'🌟' },
+  { id:'S4', nombre:'Manicure clásico',       duracion_min:45,  precio:220,  categoria:'Uñas',   icon:'💅' },
+  { id:'S5', nombre:'Uñas en gel',            duracion_min:75,  precio:380,  categoria:'Uñas',   icon:'✨' },
+  { id:'S6', nombre:'Limpieza facial',        duracion_min:90,  precio:650,  categoria:'Facial',  icon:'🌿' },
+  { id:'S7', nombre:'Tratamiento hidratante', duracion_min:60,  precio:550,  categoria:'Facial',  icon:'💧' },
+];
+const _DEMO_PROS = [
+  { id:'P1', nombre:'Sofía Ramírez',  esp:'Estilista Senior', inicio:9,  fin:18, dias:[0,1,2,3,4],   color:'#11B8B0', servicios:['S1','S2','S3'] },
+  { id:'P2', nombre:'Karla Mendoza',  esp:'Colorista',        inicio:10, fin:19, dias:[0,1,2,3,4,5], color:'#3158F5', servicios:['S2','S3'] },
+  { id:'P3', nombre:'Valeria Torres', esp:'Nail Artist',      inicio:9,  fin:17, dias:[1,2,3,4,5],   color:'#3158F5', servicios:['S4','S5'] },
+  { id:'P4', nombre:'Andrea Flores',  esp:'Esteticista',      inicio:9,  fin:18, dias:[0,1,2,3,4],   color:'#059669', servicios:['S6','S7'] },
+];
+
+// ── Resolve live or demo data ──────────────────────────────────
+const _panelData = _loadPanelData();
+_panelConnected  = !!_panelData;
+
+// Map panel professionals → booking format
+function _mapPro(p, idx) {
+  const COLORS = ['#11B8B0','#3158F5','#059669','#7c3aed','#db2777','#d97706'];
+  const diasStr = p.dias_trabajo || p.dias || '';
+  // Parse days: handle "Lun-Vie", "Lun,Mié,Vie", or numeric array
+  let dias = [0,1,2,3,4];
+  if (Array.isArray(diasStr)) {
+    dias = diasStr;
+  } else if (typeof diasStr === 'string' && diasStr.trim()) {
+    const ORD = {'Lun':0,'Mar':1,'Mié':2,'Jue':3,'Vie':4,'Sáb':5,'Dom':6};
+    const s = new Set();
+    diasStr.split(',').forEach(seg => {
+      seg = seg.trim();
+      const parts = seg.split('-');
+      if (parts.length === 2) {
+        const a = ORD[parts[0].trim()]??0, b = ORD[parts[1].trim()]??4;
+        for (let d=a;d<=b;d++) s.add(d);
+      } else { const i=ORD[parts[0].trim()]; if(i!==undefined) s.add(i); }
+    });
+    if (s.size) dias = [...s];
+  }
+  return {
+    id:       p.id || 'PRO-'+idx,
+    nombre:   p.nombre,
+    esp:      p.especialidad || p.esp || '',
+    inicio:   parseInt(p.horario_inicio?.split(':')[0] || '9'),
+    fin:      parseInt(p.horario_fin?.split(':')[0]   || '18'),
+    dias,
+    color:    COLORS[idx % COLORS.length],
+    servicios: [], // panel doesn't filter by service here; show all
+    foto:     p.foto_url || '',
+  };
+}
+
+// Map panel services → booking format
+function _mapSvc(s, idx) {
+  const ICONS = ['💆','✂️','🧴','🌿','💅','✨','🎨','💇','🌟','💧','🧖'];
+  return {
+    id:          s.id || 'SVC-'+idx,
+    nombre:      s.nombre,
+    duracion_min:parseInt(s.duracion_min) || 60,
+    precio:      parseFloat(s.precio)    || 0,
+    categoria:   s.categoria || '',
+    icon:        s.icon || ICONS[idx % ICONS.length],
+  };
+}
+
+const NEGOCIO  = _panelData ? _panelData.cfg.negocio  : _DEMO_NEGOCIO;
+const ADDRESS  = _panelData ? (_panelData.cfg.direccion || '') : _DEMO_ADDRESS;
+const TEAL     = '#11B8B0';
+const GRAD     = 'linear-gradient(135deg,#11B8B0 0%,#3158F5 100%)';
+const SERVICES = _panelData ? _panelData.svcs.map(_mapSvc) : _DEMO_SERVICES;
+const PROS     = _panelData ? _panelData.pros.map(_mapPro) : _DEMO_PROS;
+
+// Panel-driven occupied slots: { proName: { dateStr: [hour, ...] } }
+// Read fresh from localStorage each call so booking always sees up-to-date panel data
+function getPanelOccupied() {
+  try { return JSON.parse(localStorage.getItem('buqueo_occupied') || '{}'); }
+  catch(e) { return {}; }
+}
+
+// Mock occupied slots — {proId: {dateStr: [hours...]}}
+// Only working-day entries. Capacity = Math.round(workH * 0.6) appointment-slots/day.
+// P1,P2,P4 (9hr) → cap=5; P3 (8hr) → cap=5
+// Thresholds: freeRatio ≥ 0.7 → hi(green), ≥ 0.3 → md(yellow), else lo(red)
+const OCCUPIED = {
+  P1: { // Sofía – Mon-Fri (dias:[0,1,2,3,4])
+    [fmtDate(1)]:  [9,10,14,15],        // +1 Mon : 4/5 occ → 🔴 red
+    [fmtDate(3)]:  [11,14],             // +3 Wed : 2/5 occ → 🟡 yellow
+    [fmtDate(8)]:  [10],                // +8 Mon : 1/5 occ → 🟢 green
+    [fmtDate(11)]: [9,10,14,15],        // +11 Fri: 4/5 occ → 🔴 red (día cargado)
+  },
+  P2: { // Karla – Mon-Sat (dias:[0,1,2,3,4,5])
+    [fmtDate(2)]:  [11,12],             // +2 Tue : 2/5 occ → 🟡 yellow
+    [fmtDate(5)]:  [10,11,15,16],       // +5 Fri : 4/5 occ → 🔴 red
+    [fmtDate(6)]:  [10,11,12,15],       // +6 Sat : 4/5 occ → 🔴 red
+    [fmtDate(9)]:  [13],                // +9 Tue : 1/5 occ → 🟢 green
+    [fmtDate(11)]: [10,11,15,16],       // +11 Fri: 4/5 occ → 🔴 red (día cargado)
+  },
+  P3: { // Valeria – Tue-Sat (dias:[1,2,3,4,5])
+    [fmtDate(2)]:  [9,10],              // +2 Tue : 2/5 occ → 🟡 yellow
+    [fmtDate(3)]:  [13],                // +3 Wed : 1/5 occ (apoya biz-wide yellow)
+    [fmtDate(4)]:  [9,10,11,14],        // +4 Thu : 4/5 occ → 🔴 red
+    [fmtDate(6)]:  [9],                 // +6 Sat : 1/5 occ → 🟢 green
+    [fmtDate(9)]:  [15],                // +9 Tue : 1/5 occ → 🟢 green
+    [fmtDate(11)]: [9,10,11,14],        // +11 Fri: 4/5 occ → 🔴 red (día cargado)
+  },
+  P4: { // Andrea – Mon-Fri (dias:[0,1,2,3,4])
+    [fmtDate(1)]:  [10,11],             // +1 Mon : 2/5 occ → 🟡 yellow
+    [fmtDate(3)]:  [9,10,14,16],        // +3 Wed : 4/5 occ → 🔴 red
+    [fmtDate(8)]:  [11],                // +8 Mon : 1/5 occ → 🟢 green
+    [fmtDate(11)]: [9,10,14,15],        // +11 Fri: 4/5 occ → 🔴 red (día cargado)
+  },
+};
+
+// ── State ──────────────────────────────────────────────────────────────
+const BK = {
+  step: 1,
+  servicio:    null,
+  profesional: null,   // null = sin preferencia
+  fecha: '',
+  hora:  '',
+  monthOffset: 0,
+  serviciosAgendados: [],  // [{servicio, profesional, fecha, hora}] — builds up for multi-service
+  clienteData: null,       // {nombre, telefono, email} — set after first booking so step 4 is skipped
+};
+
+// ── Utils ──────────────────────────────────────────────────────────────
+function fmtDate(daysFromNow) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromNow);
+  return d.toISOString().split('T')[0];
+}
+function todayStr() { return new Date().toISOString().split('T')[0]; }
+function fmtFechaLarga(ds) {
+  return new Date(ds + 'T12:00:00').toLocaleDateString('es-MX', {weekday:'long',day:'numeric',month:'long'});
+}
+function money(n) { return '$' + Number(n).toLocaleString('es-MX'); }
+function initials(name) { return name.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase(); }
+
+// ── Render ─────────────────────────────────────────────────────────────
+// Steps: 1=Servicio, 2=¿Con quién?, 3=Fecha y hora, 4=Tus datos, 5=Confirmación
+const STEP_LABELS = ['Servicio', '¿Con quién?', 'Fecha y hora', 'Tus datos'];
+const TOTAL_STEPS = 4;
+
+function render() {
+  const prog = document.getElementById('bk-progress');
+
+  if (BK.step <= TOTAL_STEPS) {
+    const pct  = Math.round((BK.step / TOTAL_STEPS) * 100);
+    const dots = STEP_LABELS.map((_, i) => {
+      const n = i + 1;
+      const cls = n < BK.step ? 'done' : n === BK.step ? 'active' : 'pending';
+      return `<div class="step-dot ${cls}"></div>`;
+    }).join('');
+
+    prog.style.display = '';
+    prog.innerHTML = `
+      <div class="bk-progress-track">
+        <div class="bk-progress-fill" style="width:${pct}%"></div>
+      </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px">
+        <span style="font-size:11px;font-weight:700;color:rgba(255,255,255,.85);letter-spacing:.03em">
+          Paso ${BK.step} de ${TOTAL_STEPS} · ${STEP_LABELS[BK.step - 1]}
+        </span>
+        <div style="display:flex;align-items:center;gap:6px">${dots}</div>
+      </div>`;
+  } else {
+    prog.style.display = 'none';
+  }
+
+  // Animate content
+  const cnt = document.getElementById('bk-content');
+  cnt.style.animation = 'none';
+  void cnt.offsetWidth;
+  cnt.style.animation = 'fadeUp .25s ease';
+
+  if      (BK.step === 1) step1();
+  else if (BK.step === 2) step2();
+  else if (BK.step === 3) step3();
+  else if (BK.step === 4) step4();
+  else if (BK.step === 5) step5();
+}
+
+// ── STEP 1 — Servicios ─────────────────────────────────────────────────
+function step1() {
+  const cats = {};
+  SERVICES.forEach(s => {
+    if (!cats[s.categoria]) cats[s.categoria] = [];
+    cats[s.categoria].push(s);
+  });
+
+  const cardsHtml = Object.entries(cats).map(([cat, list]) => `
+    <div style="margin-bottom:20px">
+      <span class="sec-lbl">${cat}</span>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        ${list.map(s => {
+          const sel = BK.servicio?.id === s.id;
+          return `<button class="svc-card${sel?' selected':''}" onclick="pickSvc('${s.id}')">
+            <div style="display:flex;align-items:center;gap:12px">
+              <span style="font-size:24px;flex-shrink:0;width:36px;text-align:center">${s.icon}</span>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:700;color:#111827;font-size:14px">${s.nombre}</div>
+                <div style="font-size:12px;color:#94a3b8;margin-top:3px">⏱ ${s.duracion_min} min</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-shrink:0">
+                <span style="font-weight:700;font-size:15px;color:${sel ? TEAL : '#374151'}">${money(s.precio)}</span>
+                <div style="width:20px;height:20px;border-radius:50%;border:2px solid ${sel ? TEAL : '#d1d5db'};background:${sel ? TEAL : 'transparent'};display:flex;align-items:center;justify-content:center;transition:all .15s;flex-shrink:0">
+                  ${sel ? '<svg width="10" height="10" fill="none" stroke="white" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" d="M5 13l4 4L19 7"/></svg>' : ''}
+                </div>
+              </div>
+            </div>
+          </button>`;
+        }).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  // Mini-carrito: show already-booked services when in multi-service mode
+  const carritoHtml = BK.serviciosAgendados.length > 0 ? `
+    <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:14px;padding:12px 14px;margin-bottom:20px">
+      <div style="font-size:11px;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px">Ya agendado para ${BK.clienteData?.nombre}:</div>
+      ${BK.serviciosAgendados.map(b=>`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+        <span style="color:#16a34a;font-size:13px">✓</span>
+        <span style="font-size:13px;font-weight:600;color:#166534">${b.servicio?.nombre}</span>
+        <span style="font-size:11px;color:#4ade80;margin-left:auto">${money(b.servicio?.precio||0)}</span>
+      </div>`).join('')}
+    </div>
+    <div style="font-size:20px;font-weight:800;color:#111827;margin-bottom:2px">¿Qué más necesitas?</div>
+    <div style="font-size:13px;color:#94a3b8;margin-bottom:20px">Elige el siguiente servicio</div>` : `
+    <div style="font-size:20px;font-weight:800;color:#111827;margin-bottom:4px">¿Qué servicio necesitas?</div>
+    <div style="font-size:13px;color:#94a3b8;margin-bottom:20px">Selecciona un servicio para comenzar</div>`;
+
+  document.getElementById('bk-content').innerHTML = carritoHtml + cardsHtml;
+
+  setFooter(BK.servicio ? 'Continuar →' : null, () => { BK.step = 2; render(); });
+}
+
+function pickSvc(id) {
+  BK.servicio    = SERVICES.find(s => s.id === id);
+  BK.profesional = null;
+  BK.fecha = ''; BK.hora = '';
+  step1();
+}
+
+// ── STEP 2 — ¿Con quién? ───────────────────────────────────────────────
+function proCanDoService(p, svc) {
+  // Empty servicios = panel data = pro handles all services
+  if (!svc) return true;
+  if (!p.servicios || p.servicios.length === 0) return true;
+  return p.servicios.includes(svc.id);
+}
+
+function step2() {
+  const validPros = PROS.filter(p => proCanDoService(p, BK.servicio));
+  const noPref = BK.profesional === null;
+
+  const proCardsHtml = validPros.map(p => {
+    const sel = BK.profesional?.id === p.id;
+    return `<button class="pro-card${sel?' selected':''}" onclick="pickPro('${p.id}')">
+      <div class="pro-avatar" style="background:${p.color}">${initials(p.nombre)}</div>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;color:#111827;font-size:14px">${p.nombre}</div>
+        <div style="font-size:12px;color:#64748b;margin-top:2px">${p.esp}</div>
+        <div style="margin-top:6px">
+          <span class="avail-badge">✓ Disponible para este servicio</span>
+        </div>
+      </div>
+      <div class="pro-radio">
+        ${sel ? '<svg width="10" height="10" fill="none" stroke="white" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" d="M5 13l4 4L19 7"/></svg>' : ''}
+      </div>
+    </button>`;
+  }).join('');
+
+  document.getElementById('bk-content').innerHTML = `
+    <!-- Service pill -->
+    <div class="svc-pill">
+      <span style="font-size:20px">${BK.servicio?.icon || '📋'}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;color:#111827;font-size:14px">${BK.servicio?.nombre}</div>
+        <div style="font-size:12px;color:${TEAL};margin-top:1px">${BK.servicio?.duracion_min} min · ${money(BK.servicio?.precio)}</div>
+      </div>
+      <button onclick="BK.step=1;render()" style="font-size:12px;color:${TEAL};background:none;border:none;cursor:pointer;font-weight:600;padding:0;flex-shrink:0">Cambiar</button>
+    </div>
+
+    <div style="font-size:20px;font-weight:800;color:#111827;margin-bottom:4px">¿Con quién te atiendes?</div>
+    <div style="font-size:13px;color:#94a3b8;margin-bottom:20px">Elige a tu profesional o déjalo a nuestro equipo</div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <!-- Sin preferencia (siempre primera opción) -->
+      <button class="pro-card${noPref?' selected':''}" onclick="pickPro(null)">
+        <div class="pro-avatar" style="background:linear-gradient(135deg,#94a3b8,#64748b);font-size:18px">★</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;color:#111827;font-size:14px">Sin preferencia</div>
+          <div style="font-size:12px;color:#64748b;margin-top:2px">Primer profesional disponible</div>
+          <div style="margin-top:6px">
+            <span class="neutral-badge">Mejor disponibilidad</span>
+          </div>
+        </div>
+        <div class="pro-radio">
+          ${noPref ? '<svg width="10" height="10" fill="none" stroke="white" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3.5" d="M5 13l4 4L19 7"/></svg>' : ''}
+        </div>
+      </button>
+
+      ${proCardsHtml}
+    </div>`;
+
+  // "Sin preferencia" (null) is always valid → button always enabled
+  setFooter('Continuar →', () => { BK.step = 3; render(); });
+}
+
+function pickPro(id) {
+  BK.profesional = id ? PROS.find(p => p.id === id) : null;
+  BK.fecha = ''; BK.hora = '';
+  step2();
+}
+
+// ── STEP 3 — Fecha y hora ──────────────────────────────────────────────
+function step3() {
+  const pro = BK.profesional;
+
+  const proRow = pro
+    ? `<div style="display:flex;align-items:center;gap:10px;background:#f8fafc;border:1.5px solid #e5e7eb;border-radius:12px;padding:9px 14px;margin-bottom:20px">
+        <div style="width:32px;height:32px;border-radius:10px;background:${pro.color};display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:#fff;flex-shrink:0">${initials(pro.nombre)}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;color:#111827;font-size:13px">${pro.nombre}</div>
+          <div style="font-size:11px;color:#94a3b8">${pro.esp}</div>
+        </div>
+        <button onclick="BK.step=2;render()" style="font-size:12px;color:${TEAL};background:none;border:none;cursor:pointer;font-weight:600;padding:0;flex-shrink:0">Cambiar</button>
+      </div>`
+    : `<div style="display:flex;align-items:center;gap:10px;background:#f8fafc;border:1.5px solid #e5e7eb;border-radius:12px;padding:9px 14px;margin-bottom:20px">
+        <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#94a3b8,#64748b);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0">★</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:600;color:#111827;font-size:13px">Sin preferencia</div>
+          <div style="font-size:11px;color:#94a3b8">Primer profesional disponible</div>
+        </div>
+        <button onclick="BK.step=2;render()" style="font-size:12px;color:${TEAL};background:none;border:none;cursor:pointer;font-weight:600;padding:0;flex-shrink:0">Cambiar</button>
+      </div>`;
+
+  document.getElementById('bk-content').innerHTML = `
+    <!-- Service pill -->
+    <div class="svc-pill" style="margin-bottom:12px">
+      <span style="font-size:20px">${BK.servicio?.icon || '📋'}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:700;color:#111827;font-size:14px">${BK.servicio?.nombre}</div>
+        <div style="font-size:12px;color:${TEAL};margin-top:1px">${BK.servicio?.duracion_min} min · ${money(BK.servicio?.precio)}</div>
+      </div>
+    </div>
+
+    <!-- Pro row -->
+    ${proRow}
+
+    <div style="font-size:20px;font-weight:800;color:#111827;margin-bottom:4px">¿Cuándo?</div>
+    <div style="font-size:13px;color:#94a3b8;margin-bottom:16px">Elige tu día y hora favorita</div>
+
+    <!-- Calendar -->
+    <div style="margin-bottom:16px">
+      <div class="bk-cal-wrap" id="cal-wrap"></div>
+    </div>
+
+    <!-- Slots -->
+    <div id="slots-section" style="display:${BK.fecha ? 'block' : 'none'}">
+      <span class="sec-lbl">Hora disponible</span>
+      <div id="slots-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:8px"></div>
+      <div style="height:8px"></div>
+    </div>`;
+
+  renderCal();
+  if (BK.fecha) renderSlots();
+
+  setFooter(BK.fecha && BK.hora ? 'Continuar →' : null, () => {
+    // When client data is already known (multi-service), skip step 4
+    if (BK.clienteData) confirmBookingDirectly();
+    else { BK.step = 4; render(); }
+  });
+}
+
+function bkAvailLevel(ds) {
+  // Returns 'high' | 'med' | 'low' for a given date string
+  const pro = BK.profesional;
+  // Pros relevant to the selected service
+  const relevantPros = pro
+    ? [pro]
+    : PROS.filter(p => proCanDoService(p, BK.servicio));
+
+  let totalCapacity = 0, totalOcc = 0;
+  relevantPros.forEach(p => {
+    const workH = p.fin - p.inicio; // hours in working day
+    const dow   = (new Date(ds + 'T12:00:00').getDay() + 6) % 7;
+    if (!p.dias.includes(dow)) return; // off day → no capacity
+    // Use appointment-slots (60% of working hours) as capacity reference,
+    // not raw hours — prevents all days from appearing green with sparse data.
+    totalCapacity += Math.round(workH * 0.6);
+    totalOcc      += (OCCUPIED[p.id]?.[ds] || []).length;
+    totalOcc      += (getPanelOccupied()[p.nombre]?.[ds] || []).length;
+  });
+
+  if (totalCapacity === 0) return 'lo'; // all pros off → no availability
+  const freeRatio = Math.max(0, totalCapacity - totalOcc) / totalCapacity;
+  if (freeRatio >= 0.7) return 'hi';
+  if (freeRatio >= 0.3) return 'md';
+  return 'lo';
+}
+
+function renderCal() {
+  const now  = new Date();
+  const base = new Date(now.getFullYear(), now.getMonth() + BK.monthOffset, 1);
+  const y    = base.getFullYear(), m = base.getMonth();
+  const days = new Date(y, m+1, 0).getDate();
+  const firstDow = (base.getDay() + 6) % 7;
+  const todayS   = todayStr();
+  const lbl = base.toLocaleDateString('es-MX', {month:'long', year:'numeric'});
+  // Pros relevant to the current selection (specific pro OR all pros for this service)
+  const calRelevantPros = BK.profesional
+    ? [BK.profesional]
+    : PROS.filter(p => proCanDoService(p, BK.servicio));
+
+  const hdrs = ['Lu','Ma','Mi','Ju','Vi','Sá','Do']
+    .map(d => `<div style="text-align:center;font-size:11px;font-weight:700;color:#94a3b8;padding:4px 0">${d}</div>`)
+    .join('');
+
+  let cells = '<div></div>'.repeat(firstDow);
+  for (let d = 1; d <= days; d++) {
+    const ds  = `${y}-${String(m+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const dow = (new Date(ds + 'T12:00:00').getDay() + 6) % 7;
+    const past = ds < todayS;
+    // Day is off if NO relevant pro works that weekday
+    const off  = !calRelevantPros.some(p => p.dias.includes(dow));
+    const dis  = past || off;
+    const sel  = ds === BK.fecha;
+    const isT  = ds === todayS && !dis;
+    const avail = dis ? '' : bkAvailLevel(ds);
+
+    cells += `<button class="bk-day${sel?' selected':''}${isT&&!sel?' today':''}${avail?' av-'+avail:''}" ${dis?'disabled':''}
+      onclick="pickDate('${ds}')">
+      <span style="font-size:13px;line-height:1">${d}</span>
+      ${!dis ? `<span class="bk-avdot"></span>` : ''}
+    </button>`;
+  }
+
+  document.getElementById('cal-wrap').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid #f1f5f9">
+      <button onclick="if(BK.monthOffset>0){BK.monthOffset--;renderCal()}"
+        style="width:32px;height:32px;border-radius:8px;border:none;background:${BK.monthOffset>0?'#f8fafc':'#fff'};color:${BK.monthOffset>0?'#374151':'#d1d5db'};cursor:${BK.monthOffset>0?'pointer':'default'};font-size:16px;transition:.15s">‹</button>
+      <span style="font-size:14px;font-weight:700;color:#111827;text-transform:capitalize">${lbl}</span>
+      <button onclick="BK.monthOffset++;renderCal()"
+        style="width:32px;height:32px;border-radius:8px;border:none;background:#f8fafc;color:#374151;cursor:pointer;font-size:16px;transition:.15s">›</button>
+    </div>
+    <div style="padding:12px">
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px">${hdrs}</div>
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px">${cells}</div>
+    </div>
+    <div class="bk-cal-legend">
+      <div class="bk-cal-leg"><span style="background:#22c55e"></span>Alta disponibilidad</div>
+      <div class="bk-cal-leg"><span style="background:#f59e0b"></span>Media</div>
+      <div class="bk-cal-leg"><span style="background:#ef4444"></span>Baja</div>
+    </div>`;
+}
+
+function pickDate(ds) {
+  BK.fecha = ds;
+  BK.hora  = '';
+  renderCal();
+  document.getElementById('slots-section').style.display = 'block';
+  renderSlots();
+  setFooter(null, () => {});
+  // Llevar al usuario directo a los horarios
+  requestAnimationFrame(() => {
+    const el = document.getElementById('slots-section');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+}
+
+function renderSlots() {
+  const pro    = BK.profesional;
+  const startH = pro ? pro.inicio : 9;
+  const endH   = pro ? pro.fin   : 18;
+
+  const occ = new Set();
+  if (pro) {
+    // Demo/mock occupied (keyed by pro ID like P1, P2)
+    (OCCUPIED[pro.id]?.[BK.fecha] || []).forEach(h => occ.add(h));
+    // Panel occupied (keyed by pro name like 'Dr. López') — read fresh each render
+    (getPanelOccupied()[pro.nombre]?.[BK.fecha] || []).forEach(h => occ.add(h));
+  }
+
+  document.getElementById('slots-grid').innerHTML =
+    Array.from({length: endH - startH}, (_, i) => startH + i).map(h => {
+      const lbl = String(h).padStart(2,'0') + ':00';
+      const tk  = occ.has(h);
+      const sel = BK.hora === lbl;
+      let st = '';
+      if (sel) st = `background:${GRAD};color:#fff;border-color:${TEAL}`;
+      return `<button class="bk-slot${tk?' taken':''}${sel?' selected':''}" ${tk?'disabled':''}
+        onclick="pickSlot('${lbl}')" style="${st}">
+        ${lbl}${tk ? '<br><span style="font-size:9px;opacity:.5">✕</span>' : ''}
+      </button>`;
+    }).join('');
+}
+
+function pickSlot(h) {
+  BK.hora = h;
+  renderSlots();
+  setFooter('Continuar →', () => { BK.step = 4; render(); });
+}
+
+// ── STEP 4 — Tus datos ─────────────────────────────────────────────────
+function step4() {
+  const pro     = BK.profesional;
+  const fechaLb = fmtFechaLarga(BK.fecha);
+
+  const proSummaryRow = pro
+    ? `<div class="summary-row">
+        <div style="width:28px;height:28px;border-radius:9px;background:${pro.color};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${initials(pro.nombre)}</div>
+        <div><div style="font-size:11px;color:#94a3b8">Profesional</div><div style="font-weight:600;color:#111827;font-size:14px">${pro.nombre}</div></div>
+      </div>`
+    : `<div class="summary-row">
+        <div style="width:28px;height:28px;border-radius:9px;background:linear-gradient(135deg,#94a3b8,#64748b);display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;flex-shrink:0">★</div>
+        <div><div style="font-size:11px;color:#94a3b8">Profesional</div><div style="font-weight:600;color:#111827;font-size:14px">Sin preferencia</div></div>
+      </div>`;
+
+  document.getElementById('bk-content').innerHTML = `
+    <!-- Resumen -->
+    <div class="summary-card" style="margin-bottom:24px">
+      <div class="summary-header">Tu cita</div>
+      <div class="summary-row">
+        <span style="font-size:20px;width:28px;text-align:center">${BK.servicio?.icon||'📋'}</span>
+        <div>
+          <div style="font-size:11px;color:#94a3b8">Servicio</div>
+          <div style="font-weight:600;color:#111827;font-size:14px">${BK.servicio?.nombre}</div>
+        </div>
+      </div>
+      <div class="summary-row">
+        <span style="font-size:20px;width:28px;text-align:center">📅</span>
+        <div>
+          <div style="font-size:11px;color:#94a3b8">Fecha y hora</div>
+          <div style="font-weight:600;color:#111827;font-size:14px;text-transform:capitalize">${fechaLb} · ${BK.hora}</div>
+        </div>
+      </div>
+      ${proSummaryRow}
+      ${ADDRESS ? `<div class="summary-row">
+        <span style="font-size:20px;width:28px;text-align:center">📍</span>
+        <div><div style="font-size:11px;color:#94a3b8">Dónde</div><div style="font-weight:600;color:#111827;font-size:13px">${ADDRESS}</div></div>
+      </div>` : ''}
+      <div class="summary-row" style="background:#F0FDFB">
+        <span style="font-size:20px;width:28px;text-align:center">💰</span>
+        <div><div style="font-size:11px;color:#94a3b8">Total</div><div style="font-weight:800;color:${TEAL};font-size:16px">${money(BK.servicio?.precio)}</div></div>
+      </div>
+    </div>
+
+    <div style="font-size:18px;font-weight:800;color:#111827;margin-bottom:4px">Tus datos</div>
+    <div style="font-size:13px;color:#94a3b8;margin-bottom:16px">Casi listo — solo necesitamos tu contacto</div>
+
+    <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:20px">
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:6px">Nombre completo *</label>
+        <input type="text" id="f-nombre" class="bk-input" placeholder="Ej: María González" autocomplete="name">
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:6px">Teléfono *</label>
+        <input type="tel" id="f-tel" class="bk-input" placeholder="55 1234 5678" autocomplete="tel">
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:6px">Correo <span style="font-weight:400;color:#9ca3af">(opcional)</span></label>
+        <input type="email" id="f-email" class="bk-input" placeholder="tu@correo.com" autocomplete="email">
+      </div>
+    </div>
+
+    <!-- Separador -->
+    <div style="border-top:1px solid #f3f4f6;margin-bottom:20px"></div>
+    <div style="font-size:14px;font-weight:700;color:#111827;margin-bottom:4px">¿Algo que debamos saber?</div>
+    <div style="font-size:12px;color:#9ca3af;margin-bottom:16px">Opcional — comparte notas o adjunta un archivo para tu cita</div>
+
+    <div style="display:flex;flex-direction:column;gap:14px;margin-bottom:20px">
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:6px">Notas para el profesional <span style="font-weight:400;color:#9ca3af">(opcional)</span></label>
+        <textarea id="f-notas" class="bk-input" rows="3" placeholder="Ej: Tengo el cabello muy sensible, prefiero productos sin sulfatos…" style="resize:none;line-height:1.5"></textarea>
+      </div>
+      <div>
+        <label style="display:block;font-size:12px;font-weight:600;color:#374151;margin-bottom:6px">Adjuntar archivo <span style="font-weight:400;color:#9ca3af">(opcional)</span></label>
+        <div class="bk-upload-zone" id="bk-upload-zone" onclick="document.getElementById('f-archivo').click()">
+          <input type="file" id="f-archivo" accept="image/*,.pdf,.doc,.docx" style="display:none" onchange="bkFileSelected(this)">
+          <div id="bk-upload-idle">
+            <svg style="width:22px;height:22px;color:#9ca3af;margin:0 auto 6px" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 16.5V9.75m0 0 3 3m-3-3-3 3M6.75 19.5a4.5 4.5 0 0 1-1.41-8.775 5.25 5.25 0 0 1 10.338-2.32 5.75 5.75 0 0 1 1.089 11.094"/></svg>
+            <p style="font-size:13px;color:#6b7280;font-weight:500">Toca para subir una foto o archivo</p>
+            <p style="font-size:11px;color:#9ca3af;margin-top:3px">JPG, PNG, PDF, DOCX — máx. 10 MB</p>
+          </div>
+          <div id="bk-upload-done" style="display:none;align-items:center;gap:10px;justify-content:center">
+            <svg style="width:18px;height:18px;color:#10b981;flex-shrink:0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            <span id="bk-upload-name" style="font-size:13px;font-weight:600;color:#065f46"></span>
+            <button onclick="bkFileRemove(event)" style="font-size:12px;color:#9ca3af;background:none;border:none;cursor:pointer;padding:0;line-height:1">✕</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="font-size:12px;color:#6b7280;line-height:1.6;margin-bottom:16px;background:#f8fafc;border-radius:12px;padding:12px 14px;border:1px solid #e5e7eb">
+      📋 Puedes cancelar o reagendar hasta 24 horas antes de tu cita sin costo.
+    </div>
+
+    <div id="f-status" style="display:none;margin-bottom:12px;padding:10px 14px;border-radius:10px;font-size:13px"></div>
+    <div style="height:4px"></div>`;
+
+  setFooter('Confirmar cita ✓', confirmBooking);
+  setTimeout(() => document.getElementById('f-nombre')?.focus(), 100);
+}
+
+async function confirmBooking() {
+  const nombre = document.getElementById('f-nombre')?.value.trim();
+  const tel    = document.getElementById('f-tel')?.value.trim();
+  if (!nombre) { showFStatus('⚠️ Ingresa tu nombre completo', false); return; }
+  if (!tel)    { showFStatus('⚠️ Ingresa tu número de teléfono', false); return; }
+
+  const btn = document.getElementById('bk-cta-main');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>'; }
+
+  await new Promise(r => setTimeout(r, 1300)); // simulated network
+
+  const notas   = document.getElementById('f-notas')?.value.trim() || '';
+  const archivo = document.getElementById('f-archivo')?.files?.[0]?.name || '';
+
+  // Save client data (include selected file if any)
+  BK.clienteData = {
+    nombre,
+    telefono: tel,
+    email:    document.getElementById('f-email')?.value.trim() || '',
+    notas,
+    archivo:       _bkSelectedFile?.nombre  || '',   // filename for summary display
+    archivo_data:  _bkSelectedFile?.dataUrl || '',   // base64 data URL for panel preview
+    archivo_tipo:  _bkSelectedFile?.tipo    || '',
+  };
+  const thisBk = { servicio: BK.servicio, profesional: BK.profesional, fecha: BK.fecha, hora: BK.hora };
+  BK.serviciosAgendados.push(thisBk);
+
+  // Push immediately to localStorage — don't wait for "No, eso es todo" click
+  _pushAppointmentsToPanel({ ...BK.clienteData, servicios: [thisBk] });
+
+  showAddAnotherPrompt();
+}
+
+function bkFileSelected(input) {
+  const file = input.files?.[0];
+  if (!file) { _bkSelectedFile = null; return; }
+  const zone = document.getElementById('bk-upload-zone');
+  const idle = document.getElementById('bk-upload-idle');
+  const done = document.getElementById('bk-upload-done');
+  const name = document.getElementById('bk-upload-name');
+  zone.classList.add('has-file');
+  idle.style.display = 'none';
+  done.style.display = 'flex';
+  name.textContent   = file.name;
+  // Read as data URL so it can be stored and displayed in the panel
+  const reader = new FileReader();
+  reader.onload = e => {
+    _bkSelectedFile = { nombre: file.name, dataUrl: e.target.result, tipo: file.type };
+  };
+  reader.readAsDataURL(file);
+}
+
+function bkFileRemove(e) {
+  e.stopPropagation();
+  document.getElementById('f-archivo').value = '';
+  _bkSelectedFile = null;
+  const zone = document.getElementById('bk-upload-zone');
+  const idle = document.getElementById('bk-upload-idle');
+  const done = document.getElementById('bk-upload-done');
+  zone.classList.remove('has-file');
+  idle.style.display = 'block';
+  done.style.display = 'none';
+}
+
+// Called from step 3 when client is already known (2nd+ service)
+async function confirmBookingDirectly() {
+  const btn = document.getElementById('bk-cta-main');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>'; }
+  await new Promise(r => setTimeout(r, 800));
+  const thisBk = { servicio: BK.servicio, profesional: BK.profesional, fecha: BK.fecha, hora: BK.hora };
+  BK.serviciosAgendados.push(thisBk);
+
+  // Push immediately to localStorage — don't wait for "No, eso es todo" click
+  if (BK.clienteData) _pushAppointmentsToPanel({ ...BK.clienteData, servicios: [thisBk] });
+
+  showAddAnotherPrompt();
+}
+
+function showAddAnotherPrompt() {
+  const cd = BK.clienteData;
+  const sa = BK.serviciosAgendados;
+  const total = sa.reduce((s, b) => s + (b.servicio?.precio || 0), 0);
+
+  // Hide progress bar while in this "between steps" state
+  document.getElementById('bk-progress').style.display = 'none';
+  document.getElementById('bk-footer').style.display = 'none';
+
+  document.getElementById('bk-content').innerHTML = `
+    <div style="text-align:center;padding:28px 0 16px">
+      <div style="font-size:64px;margin-bottom:12px">✅</div>
+      <div style="font-size:22px;font-weight:800;color:#111827;margin-bottom:6px">¡Servicio agendado!</div>
+      <div style="font-size:13px;color:#64748b">Para <strong>${cd?.nombre}</strong></div>
+    </div>
+
+    <!-- Servicios confirmados -->
+    <div style="background:#f0fdf4;border:1.5px solid #86efac;border-radius:16px;padding:14px 16px;margin-bottom:24px">
+      <div style="font-size:11px;font-weight:700;color:#15803d;text-transform:uppercase;letter-spacing:.06em;margin-bottom:10px">
+        Agendado${sa.length > 1 ? 's' : ''}:
+      </div>
+      ${sa.map(b => `
+        <div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #bbf7d0;last-child:border-0">
+          <span style="font-size:20px">${b.servicio?.icon || '📋'}</span>
+          <div style="flex:1">
+            <div style="font-size:13px;font-weight:700;color:#111827">${b.servicio?.nombre}</div>
+            <div style="font-size:11px;color:#64748b;text-transform:capitalize">${fmtFechaLarga(b.fecha)} · ${b.hora}${b.profesional ? ' · ' + b.profesional.nombre : ''}</div>
+          </div>
+          <span style="font-size:13px;font-weight:700;color:${TEAL}">${money(b.servicio?.precio || 0)}</span>
+        </div>`).join('')}
+      ${sa.length > 1 ? `
+        <div style="display:flex;justify-content:space-between;padding-top:10px;margin-top:2px">
+          <span style="font-size:12px;font-weight:700;color:#15803d">Total</span>
+          <span style="font-size:15px;font-weight:800;color:${TEAL}">${money(total)}</span>
+        </div>` : ''}
+    </div>
+
+    <div style="font-size:17px;font-weight:800;color:#111827;text-align:center;margin-bottom:6px">¿Agregar otro servicio?</div>
+    <div style="font-size:13px;color:#94a3b8;text-align:center;margin-bottom:20px">Se agendará en la misma visita</div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button onclick="addAnotherServicio()"
+        style="width:100%;padding:15px;border-radius:14px;font-size:15px;font-weight:700;background:${GRAD};color:#fff;border:none;cursor:pointer;box-shadow:0 4px 14px rgba(13,148,136,.25)">
+        + Sí, agregar otro servicio
+      </button>
+      <button onclick="finishBooking()"
+        style="width:100%;padding:15px;border-radius:14px;font-size:15px;font-weight:700;border:2px solid #e2e8f0;color:#64748b;background:#fff;cursor:pointer">
+        No, eso es todo  ✓
+      </button>
+    </div>`;
+}
+
+function addAnotherServicio() {
+  // Reset service/slot for next booking, keep client + history
+  BK.servicio = null; BK.profesional = null; BK.fecha = ''; BK.hora = ''; BK.monthOffset = 0;
+  BK.step = 1;
+  document.getElementById('bk-progress').style.display = '';
+  document.getElementById('bk-footer').style.display   = '';
+  render();
+}
+
+function finishBooking() {
+  // Appointments were already pushed to localStorage in confirmBooking/confirmBookingDirectly
+  BK.confirmedData = { ...BK.clienteData, servicios: BK.serviciosAgendados };
+  BK.step = 5;
+  document.getElementById('bk-progress').style.display = '';
+  render();
+}
+
+function _pushAppointmentsToPanel(confirmed) {
+  try {
+    const existing = JSON.parse(localStorage.getItem('buqueo_new_appointments') || '[]');
+    const now = new Date().toISOString();
+    const newAppts = (confirmed.servicios || []).map(b => ({
+      appointment_id:  'BK-' + Date.now() + '-' + Math.random().toString(36).slice(2,6),
+      fecha_cita:      b.fecha,
+      hora_cita:       b.hora,
+      nombre:          confirmed.nombre    || '',
+      telefono:        confirmed.telefono  || '',
+      email:           confirmed.email     || '',
+      servicio:        b.servicio?.nombre  || '',
+      profesional:     b.profesional?.nombre || 'Sin preferencia',
+      precio:          String(b.servicio?.precio || ''),
+      duracion_min:    String(b.servicio?.duracion_min || ''),
+      estado:          'pendiente',
+      modalidad:       'presencial',
+      pagado:          'FALSE',
+      notas:           confirmed.notas        || '',
+      archivo_nombre:  confirmed.archivo      || '',
+      archivo_data:    confirmed.archivo_data || '',
+      archivo_tipo:    confirmed.archivo_tipo || '',
+      created_by:      'booking_page',
+      created_at:      now,
+      confirmacion_enviada: 'FALSE',
+    }));
+    localStorage.setItem('buqueo_new_appointments', JSON.stringify([...existing, ...newAppts]));
+  } catch(e) { console.warn('_pushAppointmentsToPanel failed:', e); }
+}
+
+function showFStatus(msg, ok) {
+  const el = document.getElementById('f-status');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.background = ok ? '#f0fdf4' : '#fef2f2';
+  el.style.color      = ok ? '#15803d' : '#dc2626';
+  el.style.display    = 'block';
+}
+
+// ── STEP 5 — Confirmación ──────────────────────────────────────────────
+function step5() {
+  const d  = BK.confirmedData;
+  const sa = d.servicios || [];
+  const total = sa.reduce((s, b) => s + (b.servicio?.precio || 0), 0);
+
+  const serviciosRows = sa.map(b => {
+    const proRow = b.profesional
+      ? `<div style="display:flex;align-items:center;gap:8px;margin-top:4px">
+           <div style="width:20px;height:20px;border-radius:6px;background:${b.profesional.color};display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:800;color:#fff;flex-shrink:0">${initials(b.profesional.nombre)}</div>
+           <span style="font-size:12px;color:#64748b">${b.profesional.nombre}</span>
+         </div>` : '';
+    return `<div class="summary-row">
+      <span style="font-size:20px;width:28px;text-align:center">${b.servicio?.icon || '📋'}</span>
+      <div style="flex:1">
+        <div style="font-size:11px;color:#94a3b8">Servicio</div>
+        <div style="font-weight:700;color:#111827;font-size:14px">${b.servicio?.nombre}</div>
+        <div style="font-size:12px;color:#64748b;text-transform:capitalize;margin-top:2px">📅 ${fmtFechaLarga(b.fecha)} · ${b.hora}</div>
+        ${proRow}
+      </div>
+      <div style="font-size:13px;font-weight:700;color:${TEAL};flex-shrink:0">${money(b.servicio?.precio || 0)}</div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('bk-content').innerHTML = `
+    <div style="text-align:center;padding:24px 0 28px">
+      <div style="font-size:72px;margin-bottom:16px;display:inline-block" class="bounce-in">🎉</div>
+      <div style="font-size:24px;font-weight:800;color:#111827;margin-bottom:8px">
+        ¡${sa.length > 1 ? sa.length + ' citas confirmadas' : 'Cita confirmada'}!
+      </div>
+      <div style="font-size:14px;color:#64748b;line-height:1.6;padding:0 8px">
+        Hemos enviado los detalles a tu teléfono.<br>¡Te esperamos!
+      </div>
+    </div>
+
+    <div class="summary-card" style="margin-bottom:24px">
+      <div class="summary-header">📋 ${sa.length > 1 ? 'Tus citas' : 'Detalles de tu cita'}</div>
+      ${serviciosRows}
+      ${ADDRESS ? `<div class="summary-row">
+        <span style="font-size:20px;width:28px;text-align:center">📍</span>
+        <div><div style="font-size:11px;color:#94a3b8">Dónde</div><div style="font-weight:600;color:#111827;font-size:13px">${ADDRESS}</div></div>
+      </div>` : ''}
+      <div class="summary-row">
+        <span style="font-size:20px;width:28px;text-align:center">📱</span>
+        <div><div style="font-size:11px;color:#94a3b8">Notificación enviada a</div><div style="font-weight:600;color:#111827">${d.telefono}</div></div>
+      </div>
+      ${d.notas ? `<div class="summary-row">
+        <span style="font-size:20px;width:28px;text-align:center">📝</span>
+        <div><div style="font-size:11px;color:#94a3b8">Tus notas</div><div style="font-size:13px;color:#374151;margin-top:2px;line-height:1.5">${d.notas}</div></div>
+      </div>` : ''}
+      ${d.archivo ? `<div class="summary-row">
+        <span style="font-size:20px;width:28px;text-align:center">📎</span>
+        <div><div style="font-size:11px;color:#94a3b8">Archivo adjunto</div><div style="font-weight:500;color:#374151;font-size:13px;margin-top:2px">${d.archivo}</div></div>
+      </div>` : ''}
+      <div class="summary-row" style="background:#f0fdf9">
+        <span style="font-size:20px;width:28px;text-align:center">💰</span>
+        <div><div style="font-size:11px;color:#94a3b8">Total a pagar</div><div style="font-weight:800;color:${TEAL};font-size:16px">${money(total)}</div></div>
+      </div>
+    </div>
+
+    <button onclick="resetBK()"
+      style="width:100%;padding:14px;border-radius:14px;font-size:14px;font-weight:700;border:2px solid ${TEAL};color:${TEAL};background:transparent;cursor:pointer;transition:.15s"
+      onmouseover="this.style.background='#F0FDFB'" onmouseout="this.style.background='transparent'">
+      + Agendar otra cita
+    </button>
+    <div style="height:8px"></div>`;
+
+  document.getElementById('bk-footer').style.display = 'none';
+}
+
+function resetBK() {
+  BK.step = 1; BK.servicio = null; BK.profesional = null;
+  BK.fecha = ''; BK.hora = ''; BK.monthOffset = 0; BK.confirmedData = null;
+  BK.serviciosAgendados = []; BK.clienteData = null;
+  document.getElementById('bk-progress').style.display = '';
+  document.getElementById('bk-footer').style.display   = '';
+  render();
+}
+
+// ── Footer helper ──────────────────────────────────────────────────────
+// Store callback by reference — avoids action.toString() serialization which breaks
+// when the function body contains double-quotes (e.g. innerHTML assignments).
+let _bkFooterAction = null;
+
+function setFooter(label, action) {
+  _bkFooterAction = action || null;
+  const footer = document.getElementById('bk-footer');
+  if (!label) {
+    footer.innerHTML = `<button class="bk-cta" disabled>Continuar</button>`;
+  } else {
+    footer.innerHTML = `<button id="bk-cta-main" class="bk-cta" onclick="if(_bkFooterAction)_bkFooterAction()">
+      ${label}
+    </button>`;
+  }
+}
+
+// ── Init ───────────────────────────────────────────────────────────────
+// Apply panel data to header if connected
+(function initHeader() {
+  const negEl  = document.getElementById('bk-negocio');
+  const addrEl = document.getElementById('bk-address');
+  const badge  = document.getElementById('bk-connection-badge');
+
+  if (_panelConnected && _panelData) {
+    const cfg = _panelData.cfg;
+    if (negEl)  negEl.textContent  = cfg.negocio  || 'Mi Negocio';
+    if (addrEl) addrEl.textContent = cfg.direccion || (cfg.tagline || '');
+    if (badge) {
+      badge.textContent = '● Panel';
+      badge.style.background = 'rgba(255,255,255,.25)';
+      badge.style.color      = '#fff';
+    }
+    // Apply brand color if set
+    if (cfg.color_primario && cfg.color_primario !== '#3158F5') {
+      document.documentElement.style.setProperty('--bk-to', cfg.color_primario);
+    }
+  } else {
+    if (badge) {
+      badge.textContent = '○ Demo';
+    }
+  }
+})();
+
+render();
+</script>
+</body>
+</html>

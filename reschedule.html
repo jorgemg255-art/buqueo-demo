@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Reagendar cita</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+    *, *::before, *::after { font-family: 'Inter', sans-serif; box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; background: #f8fafc; }
+
+    /* ── Booking wrapper ── */
+    .bk-page   { min-height: 100vh; background: #f8fafc; display: flex; flex-direction: column; }
+    .bk-inner  { flex: 1; width: 100%; max-width: 480px; margin: 0 auto; padding: 16px 16px 120px; }
+
+    /* ── CTA button ── */
+    .bk-cta {
+      width: 100%; padding: 15px; border-radius: 14px;
+      font-size: 15px; font-weight: 700; color: #fff;
+      background: var(--brand, #3b82f6); border: none; cursor: pointer;
+      transition: all .15s; box-shadow: 0 4px 14px color-mix(in srgb, var(--brand,#3b82f6) 35%, transparent);
+    }
+    .bk-cta:hover { filter: brightness(1.05); transform: translateY(-1px); }
+    .bk-cta:active { transform: scale(.98); }
+    .bk-cta:disabled { background: #e5e7eb; color: #9ca3af; cursor: not-allowed; box-shadow: none; transform: none; filter: none; }
+
+    /* ── Footer ── */
+    .bk-footer {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 480px; background: #fff;
+      border-top: 1px solid #e5e7eb; padding: 12px 16px 28px; z-index: 30;
+    }
+
+    /* ── Calendar ── */
+    .bk-cal-wrap { background: #fff; border-radius: 18px; border: 1px solid #e5e7eb; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.05); }
+    .bk-day { width: 36px; height: 36px; border-radius: 9px; border: 1.5px solid transparent; font-size: 13px; font-weight: 500; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all .12s; color: #374151; background: transparent; }
+    .bk-day:hover:not(:disabled) { border-color: #cbd5e1; background: #f8fafc; }
+    .bk-day:disabled { color: #d1d5db; cursor: default; pointer-events: none; }
+    .bk-day.today { border-color: var(--brand,#3b82f6); color: var(--brand,#3b82f6); font-weight: 700; }
+    .bk-day.selected { background: var(--brand,#3b82f6); color: #fff; border-color: var(--brand,#3b82f6); }
+    .bk-day.original { border-color: #fbbf24; background: #fffbeb; color: #92400e; }
+
+    /* ── Time slots ── */
+    .bk-slot { padding: 10px 6px; border-radius: 10px; border: 1.5px solid #e5e7eb; font-size: 12px; font-weight: 600; cursor: pointer; transition: all .12s; text-align: center; background: #fff; color: #374151; }
+    .bk-slot:hover:not(:disabled) { border-color: var(--brand,#3b82f6); color: var(--brand,#3b82f6); }
+    .bk-slot:disabled { background: #f9fafb; color: #d1d5db; cursor: not-allowed; border-color: #f1f5f9; }
+    .bk-slot.selected { background: var(--brand,#3b82f6); color: #fff; border-color: var(--brand,#3b82f6); }
+
+    /* ── Summary card ── */
+    .summary-card { border-radius: 16px; overflow: hidden; border: 1.5px solid color-mix(in srgb, var(--brand,#3b82f6) 25%, transparent); }
+    .summary-header { background: var(--brand,#3b82f6); color: #fff; padding: 10px 16px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; }
+    .summary-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid #f8fafc; }
+    .summary-row:last-child { border-bottom: none; }
+
+    /* ── Animations ── */
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes bounceIn { 0%{transform:scale(.3);opacity:0} 55%{transform:scale(1.1)} 80%{transform:scale(.92)} 100%{transform:scale(1);opacity:1} }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .fade-up { animation: fadeUp .25s ease; }
+    .bounce-in { animation: bounceIn .65s ease forwards; }
+    .spinner { width: 20px; height: 20px; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; display: inline-block; }
+
+    /* ── Input ── */
+    .bk-input { width: 100%; border: 1.5px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; font-size: 14px; outline: none; transition: border-color .15s; background: #fff; }
+    .bk-input:focus { border-color: var(--brand,#3b82f6); }
+
+    /* ── Step header ── */
+    .sec-lbl { font-size: 11px; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .07em; margin-bottom: 10px; display: block; }
+
+    /* ── Error / expired screens ── */
+    .error-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; text-align: center; padding: 24px; }
+  </style>
+</head>
+<body>
+
+<div class="bk-page" id="rs-app">
+
+  <!-- Header -->
+  <div class="sticky top-0 z-20 bg-white border-b border-gray-100">
+    <div class="max-w-lg mx-auto px-4 py-3 flex items-center gap-3">
+      <div id="rs-logo" class="w-8 h-8 rounded-lg bg-blue-500 flex items-center justify-center text-white font-bold text-sm">R</div>
+      <div>
+        <p id="rs-negocio-name" class="text-sm font-bold text-gray-900">Cargando...</p>
+        <p class="text-xs text-gray-400">Reagendar cita</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Content -->
+  <div class="bk-inner" id="rs-content">
+    <!-- Loaded by JS -->
+  </div>
+
+  <!-- Footer CTA -->
+  <div class="bk-footer" id="rs-footer" style="display:none">
+    <button class="bk-cta" id="rs-cta" onclick="handleCTA()">Confirmar reagendamiento</button>
+    <p id="rs-footer-hint" class="text-center text-xs text-gray-400 mt-2"></p>
+  </div>
+
+</div>
+
+<!-- ════════════════════════════════════════════
+     TOAST
+════════════════════════════════════════════ -->
+<div id="rs-toast" style="position:fixed;bottom:110px;left:50%;transform:translateX(-50%);background:#111827;color:#fff;padding:10px 18px;border-radius:99px;font-size:13px;font-weight:500;z-index:9999;opacity:0;transition:opacity .3s;white-space:nowrap;pointer-events:none;box-shadow:0 4px 16px rgba(0,0,0,.25)"></div>
+
+<script>
+/* ══════════════════════════════════════
+   TOKEN DECODE
+══════════════════════════════════════ */
+function decodeToken(token) {
+  try {
+    const json = decodeURIComponent(escape(atob(token)));
+    return JSON.parse(json);
+  } catch (e) {
+    return null;
+  }
+}
+
+/* ══════════════════════════════════════
+   STATE
+══════════════════════════════════════ */
+const RS = {
+  appt: null,       // decoded appointment data
+  step: 'view',     // 'view' | 'pick' | 'confirm' | 'done' | 'cancelled' | 'error'
+  newDate: null,    // selected Date object
+  newSlot: null,    // '10:00'
+  calYear: null,
+  calMonth: null,
+  brand: '#3b82f6',
+};
+
+/* ══════════════════════════════════════
+   INIT
+══════════════════════════════════════ */
+function init() {
+  const params = new URLSearchParams(location.search);
+  const token  = params.get('t');
+
+  if (!token) {
+    // Dev demo mode — generate fake token
+    const demo = buildDemoAppt();
+    loadAppt(demo);
+    return;
+  }
+
+  const data = decodeToken(token);
+  if (!data) { renderError('Link inválido', 'Este enlace de reagendamiento no es válido.'); return; }
+
+  // Check expiry
+  if (data.exp && Date.now() > data.exp) {
+    renderError('Link expirado', 'Este enlace de reagendamiento ha caducado. Contacta al negocio para solicitar uno nuevo.');
+    return;
+  }
+
+  loadAppt(data);
+}
+
+function buildDemoAppt() {
+  // +3 days from today
+  const fecha = new Date();
+  fecha.setDate(fecha.getDate() + 3);
+  return {
+    id: 'demo-001',
+    negocio: 'Estudio Glow',
+    negocio_color: '#8b5cf6',
+    negocio_logo: '',
+    cliente: 'Valentina López',
+    servicio: 'Corte y peinado',
+    profesional: 'Ana García',
+    fecha: fecha.toISOString().split('T')[0],
+    hora: '11:00',
+    duracion: 60,
+    precio: 450,
+    telefono: '5512345678',
+    exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+  };
+}
+
+function loadAppt(data) {
+  RS.appt = data;
+  RS.brand = data.negocio_color || '#3b82f6';
+  RS.calYear  = new Date().getFullYear();
+  RS.calMonth = new Date().getMonth();
+
+  // Apply brand color
+  document.documentElement.style.setProperty('--brand', RS.brand);
+
+  // Header
+  const nameEl = document.getElementById('rs-negocio-name');
+  if (nameEl) nameEl.textContent = data.negocio || 'Tu negocio';
+
+  const logoEl = document.getElementById('rs-logo');
+  if (logoEl) {
+    if (data.negocio_logo) {
+      logoEl.innerHTML = `<img src="${data.negocio_logo}" class="w-full h-full object-cover rounded-lg"/>`;
+    } else {
+      logoEl.textContent = (data.negocio || 'R')[0].toUpperCase();
+      logoEl.style.background = RS.brand;
+    }
+  }
+
+  RS.step = 'view';
+  render();
+}
+
+/* ══════════════════════════════════════
+   RENDER
+══════════════════════════════════════ */
+function render() {
+  const content = document.getElementById('rs-content');
+  const footer  = document.getElementById('rs-footer');
+  const cta     = document.getElementById('rs-cta');
+  const hint    = document.getElementById('rs-footer-hint');
+
+  content.innerHTML = '';
+  content.classList.remove('fade-up');
+  void content.offsetWidth;
+  content.classList.add('fade-up');
+
+  footer.style.display = 'none';
+
+  switch (RS.step) {
+    case 'view':     renderView(content, footer, cta, hint); break;
+    case 'pick':     renderPick(content, footer, cta, hint); break;
+    case 'confirm':  renderConfirm(content, footer, cta, hint); break;
+    case 'done':     renderDone(content); break;
+    case 'cancelled':renderCancelled(content); break;
+    case 'error':    break; // rendered directly
+  }
+}
+
+/* ── Step: View current appointment ── */
+function renderView(el, footer, cta, hint) {
+  const a = RS.appt;
+  const dt = parseDate(a.fecha);
+  const dateStr = dt.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  el.innerHTML = `
+    <div class="mb-6">
+      <h1 class="text-xl font-bold text-gray-900 mb-1">Tu cita actual</h1>
+      <p class="text-sm text-gray-500">Hola <strong>${a.cliente}</strong>, revisa tu cita y elige si deseas reagendarla.</p>
+    </div>
+
+    <div class="summary-card mb-6">
+      <div class="summary-header">📅 Cita confirmada</div>
+      ${sumRow('✂️', 'Servicio', a.servicio)}
+      ${sumRow('👤', 'Profesional', a.profesional)}
+      ${sumRow('📅', 'Fecha', capitalize(dateStr))}
+      ${sumRow('🕐', 'Hora', a.hora)}
+      ${a.duracion ? sumRow('⏱️', 'Duración', `${a.duracion} min`) : ''}
+      ${a.precio ? sumRow('💰', 'Total', `$${a.precio} MXN`) : ''}
+    </div>
+
+    <div class="flex flex-col gap-3">
+      <button onclick="startReschedule()" class="bk-cta">
+        📅 Elegir nueva fecha y hora
+      </button>
+      <button onclick="startCancel()" class="w-full py-3.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 bg-white hover:border-red-300 hover:text-red-600 transition-colors">
+        Cancelar mi cita
+      </button>
+    </div>
+
+    <p class="text-center text-xs text-gray-400 mt-6">
+      ¿Necesitas ayuda? Contáctanos al
+      <a href="tel:${a.telefono}" class="font-medium text-gray-600 underline">${formatPhone(a.telefono)}</a>
+    </p>
+  `;
+}
+
+/* ── Step: Pick date & time ── */
+function renderPick(el, footer, cta, hint) {
+  el.innerHTML = `
+    <div class="mb-5 flex items-center gap-3">
+      <button onclick="RS.step='view';render()" class="w-8 h-8 flex items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:border-gray-400">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8l4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div>
+        <h1 class="text-lg font-bold text-gray-900">Nueva fecha</h1>
+        <p class="text-xs text-gray-500">Selecciona cuándo quieres reagendar</p>
+      </div>
+    </div>
+
+    <!-- Calendar -->
+    <span class="sec-lbl">Elige un día</span>
+    <div class="bk-cal-wrap mb-5">
+      ${renderCalHeader()}
+      ${renderCalGrid()}
+    </div>
+
+    <!-- Time slots -->
+    <div id="slots-wrap" class="${RS.newDate ? '' : 'hidden'}">
+      <span class="sec-lbl">Elige un horario</span>
+      <div id="slots-grid" class="grid grid-cols-4 gap-2">
+        ${renderSlots()}
+      </div>
+    </div>
+  `;
+
+  // Show footer if slot selected
+  if (RS.newDate && RS.newSlot) {
+    footer.style.display = 'block';
+    cta.textContent = 'Continuar →';
+    hint.textContent = '';
+    cta.onclick = () => { RS.step = 'confirm'; render(); };
+  }
+}
+
+function renderCalHeader() {
+  const months = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  return `
+    <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+      <button onclick="calNav(-1)" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8l4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <span class="text-sm font-semibold text-gray-800">${months[RS.calMonth]} ${RS.calYear}</span>
+      <button onclick="calNav(1)" class="w-8 h-8 flex items-center justify-center rounded-lg hover:bg-gray-100 text-gray-500">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M6 4l4 4-4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+    <div class="grid grid-cols-7 text-center text-xs font-semibold text-gray-400 px-3 py-2">
+      ${['Do','Lu','Ma','Mi','Ju','Vi','Sá'].map(d => `<div>${d}</div>`).join('')}
+    </div>
+  `;
+}
+
+function renderCalGrid() {
+  const today     = new Date(); today.setHours(0,0,0,0);
+  const origDate  = parseDate(RS.appt.fecha);
+  const firstDay  = new Date(RS.calYear, RS.calMonth, 1);
+  const startDow  = firstDay.getDay();
+  const daysInMon = new Date(RS.calYear, RS.calMonth + 1, 0).getDate();
+
+  let cells = '';
+  for (let i = 0; i < startDow; i++) cells += '<div></div>';
+
+  for (let d = 1; d <= daysInMon; d++) {
+    const date = new Date(RS.calYear, RS.calMonth, d);
+    const isPast    = date < today;
+    const isToday   = date.toDateString() === today.toDateString();
+    const isOrig    = date.toDateString() === origDate.toDateString();
+    const isSelected= RS.newDate && date.toDateString() === RS.newDate.toDateString();
+    const isSunday  = date.getDay() === 0;
+
+    let cls = 'bk-day';
+    if (isSelected) cls += ' selected';
+    else if (isOrig) cls += ' original';
+    else if (isToday) cls += ' today';
+    const disabled = isPast || isSunday ? 'disabled' : '';
+
+    cells += `<div class="flex justify-center">
+      <button class="${cls}" ${disabled}
+              onclick="selectDay(${RS.calYear},${RS.calMonth},${d})"
+              title="${isOrig ? 'Cita actual' : ''}">${d}</button>
+    </div>`;
+  }
+  return `<div class="grid grid-cols-7 gap-1 px-3 pb-4">${cells}</div>`;
+}
+
+function renderSlots() {
+  const slots = ['09:00','09:30','10:00','10:30','11:00','11:30','12:00','12:30',
+                 '13:00','14:00','14:30','15:00','16:00','16:30','17:00','17:30'];
+  const taken = ['09:30','10:30','14:00','16:00'];
+  return slots.map(s => {
+    const isTaken    = taken.includes(s);
+    const isSelected = RS.newSlot === s;
+    const cls = `bk-slot ${isSelected ? 'selected' : ''}`;
+    return `<button class="${cls}" ${isTaken ? 'disabled' : ''} onclick="selectSlot('${s}')">${s}</button>`;
+  }).join('');
+}
+
+/* ── Step: Confirm ── */
+function renderConfirm(el, footer, cta, hint) {
+  const a = RS.appt;
+  const newDt = RS.newDate;
+  const newDateStr = newDt.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const origDt = parseDate(a.fecha);
+  const origDateStr = origDt.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  el.innerHTML = `
+    <div class="mb-5 flex items-center gap-3">
+      <button onclick="RS.step='pick';render()" class="w-8 h-8 flex items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:border-gray-400">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M10 12L6 8l4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <div>
+        <h1 class="text-lg font-bold text-gray-900">Confirmar cambio</h1>
+        <p class="text-xs text-gray-500">Revisa el nuevo horario antes de confirmar</p>
+      </div>
+    </div>
+
+    <!-- Change summary -->
+    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-5">
+      <p class="text-xs font-bold text-amber-700 uppercase tracking-wider mb-3">Cambio solicitado</p>
+      <div class="flex items-start gap-3">
+        <div class="flex-1">
+          <p class="text-xs text-gray-500 mb-1">De</p>
+          <p class="text-sm font-semibold text-gray-700 line-through">${capitalize(origDateStr)} · ${a.hora}</p>
+        </div>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" class="mt-4 text-gray-400 flex-shrink-0"><path d="M4 10h12M12 6l4 4-4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="flex-1">
+          <p class="text-xs text-gray-500 mb-1">A</p>
+          <p class="text-sm font-bold text-gray-900">${capitalize(newDateStr)}</p>
+          <p class="text-sm font-bold" style="color:var(--brand)">${RS.newSlot}</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- New appointment card -->
+    <div class="summary-card mb-5">
+      <div class="summary-header">📅 Nueva cita</div>
+      ${sumRow('✂️', 'Servicio', a.servicio)}
+      ${sumRow('👤', 'Profesional', a.profesional)}
+      ${sumRow('📅', 'Fecha', capitalize(newDateStr))}
+      ${sumRow('🕐', 'Hora', RS.newSlot)}
+      ${a.duracion ? sumRow('⏱️', 'Duración', `${a.duracion} min`) : ''}
+    </div>
+
+    <p class="text-xs text-gray-400 text-center">Al confirmar, tu cita anterior quedará cancelada y recibirás una notificación de confirmación.</p>
+  `;
+
+  footer.style.display = 'block';
+  cta.textContent = '✓ Confirmar reagendamiento';
+  hint.textContent = '';
+  cta.onclick = () => submitReschedule();
+}
+
+/* ── Step: Done ── */
+function renderDone(el) {
+  const a = RS.appt;
+  const newDt = RS.newDate;
+  const newDateStr = newDt.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+
+  el.innerHTML = `
+    <div class="flex flex-col items-center text-center pt-8 pb-6">
+      <div class="bounce-in text-7xl mb-5">✅</div>
+      <h1 class="text-2xl font-bold text-gray-900 mb-2">¡Cita reagendada!</h1>
+      <p class="text-sm text-gray-500 mb-8 max-w-xs">Tu cita ha sido actualizada exitosamente. Te enviaremos una confirmación.</p>
+
+      <div class="summary-card w-full mb-6">
+        <div class="summary-header">📅 Tu nueva cita</div>
+        ${sumRow('✂️', 'Servicio', a.servicio)}
+        ${sumRow('👤', 'Profesional', a.profesional)}
+        ${sumRow('📅', 'Fecha', capitalize(newDateStr))}
+        ${sumRow('🕐', 'Hora', RS.newSlot)}
+      </div>
+
+      <p class="text-xs text-gray-400">¿Necesitas hacer otro cambio? Contacta a <strong>${a.negocio}</strong> directamente.</p>
+    </div>
+  `;
+}
+
+/* ── Step: Cancelled ── */
+function renderCancelled(el) {
+  const a = RS.appt;
+  el.innerHTML = `
+    <div class="flex flex-col items-center text-center pt-8 pb-6">
+      <div class="bounce-in text-7xl mb-5">🗑️</div>
+      <h1 class="text-2xl font-bold text-gray-900 mb-2">Cita cancelada</h1>
+      <p class="text-sm text-gray-500 mb-8 max-w-xs">Tu cita con <strong>${a.negocio}</strong> ha sido cancelada. Si fue un error, contáctalos para agendar nuevamente.</p>
+      <a href="tel:${a.telefono}" class="bk-cta inline-flex items-center justify-center gap-2" style="text-decoration:none;max-width:280px">
+        📞 Llamar a ${a.negocio}
+      </a>
+    </div>
+  `;
+}
+
+/* ── Error screen ── */
+function renderError(title, msg) {
+  const content = document.getElementById('rs-content');
+  content.innerHTML = `
+    <div class="error-screen">
+      <div class="text-6xl mb-4">😕</div>
+      <h1 class="text-xl font-bold text-gray-900 mb-2">${title}</h1>
+      <p class="text-sm text-gray-500 max-w-xs">${msg}</p>
+    </div>
+  `;
+}
+
+/* ══════════════════════════════════════
+   INTERACTIONS
+══════════════════════════════════════ */
+function calNav(dir) {
+  RS.calMonth += dir;
+  if (RS.calMonth < 0)  { RS.calMonth = 11; RS.calYear--; }
+  if (RS.calMonth > 11) { RS.calMonth = 0;  RS.calYear++; }
+  RS.newSlot = null;
+  renderPick(document.getElementById('rs-content'), document.getElementById('rs-footer'), document.getElementById('rs-cta'), document.getElementById('rs-footer-hint'));
+}
+
+function selectDay(y, m, d) {
+  RS.newDate = new Date(y, m, d);
+  RS.newSlot = null;
+  renderPick(document.getElementById('rs-content'), document.getElementById('rs-footer'), document.getElementById('rs-cta'), document.getElementById('rs-footer-hint'));
+  // scroll to slots
+  setTimeout(() => { document.getElementById('slots-wrap')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100);
+}
+
+function selectSlot(slot) {
+  RS.newSlot = slot;
+  renderPick(document.getElementById('rs-content'), document.getElementById('rs-footer'), document.getElementById('rs-cta'), document.getElementById('rs-footer-hint'));
+}
+
+function startReschedule() {
+  RS.step = 'pick';
+  render();
+}
+
+function startCancel() {
+  if (!confirm('¿Estás seguro de que deseas cancelar tu cita? Esta acción no se puede deshacer.')) return;
+  RS.step = 'cancelled';
+  render();
+}
+
+function handleCTA() { /* step-specific, assigned in renderPick/renderConfirm */ }
+
+async function submitReschedule() {
+  const cta = document.getElementById('rs-cta');
+  if (cta) { cta.innerHTML = '<span class="spinner"></span>'; cta.disabled = true; }
+
+  // Simulate API call
+  await new Promise(r => setTimeout(r, 1800));
+
+  showToast('✓ Cita reagendada correctamente');
+  RS.step = 'done';
+  render();
+}
+
+/* ══════════════════════════════════════
+   HELPERS
+══════════════════════════════════════ */
+function sumRow(icon, label, value) {
+  if (!value) return '';
+  return `
+    <div class="summary-row">
+      <span style="font-size:20px;width:28px;text-align:center">${icon}</span>
+      <div>
+        <div style="font-size:11px;color:#94a3b8">${label}</div>
+        <div style="font-weight:600;color:#0f172a;font-size:13px">${value}</div>
+      </div>
+    </div>`;
+}
+
+function parseDate(str) {
+  const [y, m, d] = str.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function formatPhone(p) {
+  if (!p) return '';
+  const s = String(p).replace(/\D/g, '');
+  if (s.length === 10) return `(${s.slice(0,2)}) ${s.slice(2,6)}-${s.slice(6)}`;
+  return p;
+}
+
+function capitalize(str) {
+  return str ? str.charAt(0).toUpperCase() + str.slice(1) : str;
+}
+
+let _toastT;
+function showToast(msg) {
+  const t = document.getElementById('rs-toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.style.opacity = '1';
+  clearTimeout(_toastT);
+  _toastT = setTimeout(() => { t.style.opacity = '0'; }, 2800);
+}
+
+/* ══════════════════════════════════════
+   TOKEN GENERATOR UTILITY (for panel)
+   Call: generateRescheduleLink(apptData)
+══════════════════════════════════════ */
+function generateRescheduleLink(appt) {
+  const payload = JSON.stringify({
+    ...appt,
+    exp: Date.now() + 7 * 24 * 60 * 60 * 1000  // 7 days
+  });
+  const token = btoa(unescape(encodeURIComponent(payload)));
+  return `reschedule.html?t=${token}`;
+}
+
+// Expose for use from panel_control
+window.generateRescheduleLink = generateRescheduleLink;
+
+/* ── Init ── */
+init();
+</script>
+</body>
+</html>
